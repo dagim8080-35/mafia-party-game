@@ -1,0 +1,51 @@
+[
+  {
+    "id": "01-web-app",
+    "label": "Web App (Desktop & General)",
+    "category": "Play Online",
+    "url": "https://mafia-app-production-9f26330d.up.railway.app/",
+    "description": "Main browser version with Live Multiplayer rooms and Local Pass & Play."
+  },
+  {
+    "id": "02-mobile-pwa",
+    "label": "Mobile Web / Installable PWA",
+    "category": "Play Online",
+    "url": "https://mafia-app-production-9f26330d.up.railway.app/M",
+    "description": "Mobile-fitted layout; installable to Android/iPhone Home Screen via Chrome or Safari."
+  },
+  {
+    "id": "03-itch-store",
+    "label": "itch.io Store Page",
+    "category": "Store & Downloads",
+    "url": "https://dagim8080-35.itch.io/mafia-social-deduction",
+    "description": "Public game page with screenshots, info, and Android APK download."
+  },
+  {
+    "id": "04-android-apk-download",
+    "label": "Direct Android APK Download (v1.1)",
+    "category": "Store & Downloads",
+    "url": "https://github.com/dagim8080-35/mafia-party-game/releases/download/v1.1/Mafia.apk",
+    "description": "Direct HTTPS download link for the signed Android Release APK (Mafia.apk)."
+  },
+  {
+    "id": "05-github-release",
+    "label": "GitHub Release Page (v1.1)",
+    "category": "Store & Downloads",
+    "url": "https://github.com/dagim8080-35/mafia-party-game/releases/tag/v1.1",
+    "description": "Release notes and APK download page on GitHub."
+  },
+  {
+    "id": "06-github-repo",
+    "label": "GitHub Source Repository",
+    "category": "Project & Docs",
+    "url": "https://github.com/dagim8080-35/mafia-party-game",
+    "description": "Full web + Android source code repository."
+  },
+  {
+    "id": "07-privacy-policy",
+    "label": "Privacy Policy",
+    "category": "Project & Docs",
+    "url": "https://mafia-app-production-9f26330d.up.railway.app/privacy",
+    "description": "Hosted privacy policy for app stores and PWA compliance."
+  }
+]
