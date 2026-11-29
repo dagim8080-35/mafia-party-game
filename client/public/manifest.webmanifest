@@ -1,0 +1,33 @@
+{
+  "id": "/M",
+  "name": "MAFIA — Social Deduction",
+  "short_name": "MAFIA",
+  "description": "Classic Mafia vs Civilian social deduction party game with live multiplayer rooms and offline Pass & Play.",
+  "start_url": "/M",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#09090D",
+  "theme_color": "#09090D",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "/images/mafia-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/mafia-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/mafia-icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

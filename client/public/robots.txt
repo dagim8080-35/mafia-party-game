@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://mafia-app-production-9f26330d.up.railway.app/sitemap.xml

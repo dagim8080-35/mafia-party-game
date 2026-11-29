@@ -1,0 +1,8 @@
+node_modules
+client/node_modules
+client/dist
+android-app
+*.apk
+tests
+.git
+.env

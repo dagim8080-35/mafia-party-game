@@ -1,0 +1,228 @@
+import { useEffect, useRef, useState, useCallback } from 'react';
+import { io } from 'socket.io-client';
+
+const SESSION_KEY = 'mafia_room_session';
+const SERVER_URL_KEY = 'mafia_server_url';
+const ACCESS_CODE_KEY = 'mafia_access_code';
+const DEFAULT_APK_SERVER = 'https://mafia-app-production-9f26330d.up.railway.app';
+
+export function isEmbeddedApp() {
+  try {
+    return (
+      window.location.hostname === 'appassets.androidplatform.net' ||
+      window.location.protocol === 'file:'
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function loadServerUrl() {
+  try {
+    return localStorage.getItem(SERVER_URL_KEY) || DEFAULT_APK_SERVER;
+  } catch {
+    return DEFAULT_APK_SERVER;
+  }
+}
+
+export function saveServerUrl(url) {
+  try {
+    if (url) localStorage.setItem(SERVER_URL_KEY, url);
+    else localStorage.removeItem(SERVER_URL_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadAccessCode() {
+  try {
+    return localStorage.getItem(ACCESS_CODE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveAccessCode(code) {
+  try {
+    if (code) localStorage.setItem(ACCESS_CODE_KEY, code);
+    else localStorage.removeItem(ACCESS_CODE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadSavedSession() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveSession(session) {
+  try {
+    if (session) {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    } else {
+      sessionStorage.removeItem(SESSION_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function useSocket() {
+  const socketRef = useRef(null);
+  const embedded = isEmbeddedApp();
+  const [serverUrl, setServerUrlState] = useState(() => (embedded ? loadServerUrl() : ''));
+  const [accessCode, setAccessCodeState] = useState(() => loadAccessCode());
+  const [connectNonce, setConnectNonce] = useState(0);
+  const [accessRequired, setAccessRequired] = useState(false);
+  const [accessError, setAccessError] = useState('');
+  const [connected, setConnected] = useState(false);
+  const [roomState, setRoomState] = useState(null);
+  const [kickedMessage, setKickedMessage] = useState(null);
+
+  const updateServerUrl = useCallback((nextUrl) => {
+    const trimmed = String(nextUrl || '').trim().replace(/\/+$/, '');
+    saveServerUrl(trimmed);
+    setServerUrlState(trimmed);
+  }, []);
+
+  const updateAccessCode = useCallback((nextCode) => {
+    const trimmed = String(nextCode || '').trim();
+    saveAccessCode(trimmed);
+    setAccessError('');
+    setAccessCodeState(trimmed);
+    setConnectNonce((n) => n + 1);
+  }, []);
+
+  useEffect(() => {
+    const target = embedded ? serverUrl || undefined : undefined;
+    if (embedded && !target) {
+      setConnected(false);
+      return undefined;
+    }
+
+    const socket = io(target, {
+      transports: ['websocket', 'polling'],
+      auth: accessCode ? { accessCode } : {},
+      autoConnect: true,
+      reconnectionAttempts: 10,
+      reconnectionDelay: 800,
+    });
+    socketRef.current = socket;
+
+    socket.on('connect', () => {
+      setConnected(true);
+      setAccessRequired(false);
+      setAccessError('');
+      const saved = loadSavedSession();
+      if (saved?.code && saved?.token) {
+        socket.emit('room:join', { code: saved.code, token: saved.token }, (res) => {
+          if (!res?.ok) {
+            saveSession(null);
+          }
+        });
+      }
+    });
+
+    socket.on('connect_error', (err) => {
+      setConnected(false);
+      if (err?.message === 'ACCESS_CODE_REQUIRED') {
+        setAccessRequired(true);
+        setAccessError(
+          accessCode
+            ? 'Invalid private access code.'
+            : 'Enter the private access code to unlock Live Multiplayer.'
+        );
+        socket.disconnect();
+      } else if (err?.message === 'ACCESS_RATE_LIMITED') {
+        setAccessRequired(true);
+        setAccessError('Too many failed attempts. Please wait a minute.');
+        socket.disconnect();
+      }
+    });
+
+    socket.on('disconnect', () => {
+      setConnected(false);
+    });
+
+    socket.on('room:state', (nextState) => {
+      setRoomState(nextState);
+    });
+
+    socket.on('room:kicked', ({ message }) => {
+      saveSession(null);
+      setRoomState(null);
+      setKickedMessage(message || 'Removed from room.');
+    });
+
+    return () => {
+      socket.disconnect();
+      socketRef.current = null;
+      setConnected(false);
+    };
+  }, [embedded, serverUrl, accessCode, connectNonce]);
+
+  const emitAck = useCallback((event, payload = {}) => {
+    return new Promise((resolve) => {
+      const socket = socketRef.current;
+      if (!socket) {
+        return resolve({ ok: false, error: 'Socket not initialized.' });
+      }
+      socket.emit(event, payload, (res) => {
+        resolve(res || { ok: false, error: 'No response from server.' });
+      });
+    });
+  }, []);
+
+  const createRoom = useCallback(
+    async ({ name, settings }) => {
+      setKickedMessage(null);
+      const res = await emitAck('room:create', { name, settings });
+      if (res.ok) {
+        saveSession({ code: res.code, playerId: res.playerId, token: res.token });
+      }
+      return res;
+    },
+    [emitAck]
+  );
+
+  const joinRoom = useCallback(
+    async ({ code, name }) => {
+      setKickedMessage(null);
+      const res = await emitAck('room:join', { code, name });
+      if (res.ok) {
+        saveSession({ code: res.code, playerId: res.playerId, token: res.token });
+      }
+      return res;
+    },
+    [emitAck]
+  );
+
+  const leaveRoom = useCallback(async () => {
+    await emitAck('room:leave');
+    saveSession(null);
+    setRoomState(null);
+  }, [emitAck]);
+
+  return {
+    connected,
+    embedded,
+    serverUrl,
+    updateServerUrl,
+    accessCode,
+    accessRequired,
+    accessError,
+    updateAccessCode,
+    roomState,
+    kickedMessage,
+    clearKickedMessage: () => setKickedMessage(null),
+    createRoom,
+    joinRoom,
+    leaveRoom,
+    emitAck,
+  };
+}
