@@ -34,7 +34,7 @@ export default function RoleCard({
           aria-label={revealed ? 'Hide secret role' : 'Reveal secret role'}
         >
           <div className="role-card-face role-card-front">
-            <Eye size={34} color="#9c98a6" />
+            <Eye size={34} color="var(--text-muted)" />
             <div className="font-display" style={{ fontSize: '1.2rem', fontWeight: 700 }}>
               SECRET DOSSIER
             </div>

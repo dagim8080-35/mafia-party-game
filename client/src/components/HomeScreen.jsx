@@ -92,7 +92,7 @@ export default function HomeScreen({
         <div className="card mode-card stack-md">
           <div className="row-between">
             <div className="row">
-              <Globe size={22} color="#fda4af" />
+              <Globe size={22} color="var(--mafia-text)" />
               <h2 style={{ margin: 0, fontSize: '1.25rem' }}>Live Multiplayer</h2>
             </div>
             <span className={`badge ${connected ? 'badge-green' : 'badge-dead'}`}>
@@ -182,7 +182,7 @@ export default function HomeScreen({
           <div className="stack-md">
             <div className="row-between">
               <div className="row">
-                <Smartphone size={22} color="#7dd3fc" />
+                <Smartphone size={22} color="var(--civilian-icon)" />
                 <h2 style={{ margin: 0, fontSize: '1.25rem' }}>Local Pass &amp; Play</h2>
               </div>
               <span className="badge badge-civilian">1 Device</span>
@@ -195,7 +195,7 @@ export default function HomeScreen({
 
             <div className="card-subtle stack-sm">
               <div className="row small">
-                <Users size={15} color="#7dd3fc" />
+                <Users size={15} color="var(--civilian-icon)" />
                 <span>Supports 4–16 players offline</span>
               </div>
               <div className="row small muted">
@@ -222,11 +222,11 @@ export default function HomeScreen({
       <div className="card-subtle">
         <div className="row-wrap" style={{ justifyContent: 'space-between', gap: 16 }}>
           <div className="small">
-            <strong style={{ color: '#fda4af' }}>Mafia Goal:</strong> Eliminate Civilians at night
+            <strong style={{ color: 'var(--mafia-text)' }}>Mafia Goal:</strong> Eliminate Civilians at night
             and survive day votes until Mafia equal or outnumber Civilians.
           </div>
           <div className="small">
-            <strong style={{ color: '#bae6fd' }}>Civilian Goal:</strong> Discuss, spot tells, and
+            <strong style={{ color: 'var(--civilian-text)' }}>Civilian Goal:</strong> Discuss, spot tells, and
             vote out every Mafia member.
           </div>
         </div>

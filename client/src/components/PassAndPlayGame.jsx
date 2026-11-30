@@ -319,7 +319,7 @@ export default function PassAndPlayGame({ onExit, onPhaseTheme }) {
         <div className="card stack-md">
           <div className="row-between">
             <div className="row">
-              <Users size={18} color="#7dd3fc" />
+              <Users size={18} color="var(--civilian-icon)" />
               <strong>Players ({setupNames.length}/{MAX_PLAYERS})</strong>
             </div>
             <span className="muted small">Min {MIN_PLAYERS} required</span>
@@ -451,7 +451,7 @@ export default function PassAndPlayGame({ onExit, onPhaseTheme }) {
       <div className="container container-narrow stack-lg">
         <div className="phase-banner">
           <div className="row">
-            <Eye size={18} color="#f59e0b" />
+            <Eye size={18} color="var(--gold)" />
             <strong>Role Reveal</strong>
           </div>
           <span className="badge">
@@ -519,7 +519,7 @@ export default function PassAndPlayGame({ onExit, onPhaseTheme }) {
       <div className="container container-narrow stack-lg">
         <div className="phase-banner night">
           <div className="row">
-            <Moon size={18} color="#fda4af" />
+            <Moon size={18} color="var(--mafia-text)" />
             <strong>Night {round}</strong>
           </div>
           <span className="badge badge-mafia">
@@ -552,7 +552,7 @@ export default function PassAndPlayGame({ onExit, onPhaseTheme }) {
                     Choose a Civilian to eliminate
                   </h2>
                 </div>
-                <Skull size={26} color="#fda4af" />
+                <Skull size={26} color="var(--mafia-text)" />
               </div>
 
               {livingMafia.length > 1 && (
@@ -592,7 +592,7 @@ export default function PassAndPlayGame({ onExit, onPhaseTheme }) {
             </div>
           ) : (
             <div className="stack-md center" style={{ alignItems: 'center', padding: '16px 0' }}>
-              <Shield size={36} color="#7dd3fc" />
+              <Shield size={36} color="var(--civilian-icon)" />
               <span className="badge badge-civilian">Civilian — Keep Eyes Shut</span>
               <h2 style={{ margin: 0 }}>Stay Quiet Tonight</h2>
               <p className="muted small" style={{ maxWidth: 420, margin: 0 }}>
@@ -619,7 +619,7 @@ export default function PassAndPlayGame({ onExit, onPhaseTheme }) {
       <div className="container container-narrow stack-lg">
         <div className="phase-banner day">
           <div className="row">
-            <Sun size={18} color="#fde68a" />
+            <Sun size={18} color="var(--gold-text)" />
             <strong>Dawn — Day {round}</strong>
           </div>
           <span className="badge badge-gold">{livingPlayers.length} Alive</span>
@@ -662,7 +662,7 @@ export default function PassAndPlayGame({ onExit, onPhaseTheme }) {
       <div className="container container-narrow stack-lg">
         <div className="phase-banner day">
           <div className="row">
-            <Sun size={18} color="#fde68a" />
+            <Sun size={18} color="var(--gold-text)" />
             <strong>Day {round} Discussion</strong>
           </div>
           {discussionSeconds > 0 && (
@@ -722,7 +722,7 @@ export default function PassAndPlayGame({ onExit, onPhaseTheme }) {
         <div className="container container-narrow stack-lg">
           <div className="phase-banner day">
             <div className="row">
-              <Vote size={18} color="#fde68a" />
+              <Vote size={18} color="var(--gold-text)" />
               <strong>Day {round} — Group Vote</strong>
             </div>
             <span className="badge badge-gold">{livingPlayers.length} Living Voters</span>
@@ -772,7 +772,7 @@ export default function PassAndPlayGame({ onExit, onPhaseTheme }) {
       <div className="container container-narrow stack-lg">
         <div className="phase-banner day">
           <div className="row">
-            <Vote size={18} color="#fde68a" />
+            <Vote size={18} color="var(--gold-text)" />
             <strong>Day {round} — Secret Ballot</strong>
           </div>
           <span className="badge badge-gold">
@@ -835,7 +835,7 @@ export default function PassAndPlayGame({ onExit, onPhaseTheme }) {
       <div className="container container-narrow stack-lg">
         <div className="phase-banner day">
           <div className="row">
-            <Vote size={18} color="#fde68a" />
+            <Vote size={18} color="var(--gold-text)" />
             <strong>Day {round} Verdict</strong>
           </div>
         </div>
@@ -880,7 +880,7 @@ export default function PassAndPlayGame({ onExit, onPhaseTheme }) {
   return (
     <div className="container container-narrow stack-lg">
       <div className="card stack-lg center" style={{ padding: '32px 24px' }}>
-        <Trophy size={44} color={mafiaWon ? '#fda4af' : '#7dd3fc'} style={{ margin: '0 auto' }} />
+        <Trophy size={44} color={mafiaWon ? 'var(--mafia-text)' : 'var(--civilian-icon)'} style={{ margin: '0 auto' }} />
         <div>
           <span className={`badge ${mafiaWon ? 'badge-mafia' : 'badge-civilian'}`}>
             Game Over

@@ -1,8 +1,27 @@
 :root {
+  color-scheme: dark;
   --bg: #09090d;
   --bg-elevated: #12121a;
   --bg-card: #181823;
   --bg-glass: rgba(20, 20, 30, 0.78);
+  --topbar-bg: rgba(9, 9, 13, 0.82);
+  --mobile-shell-bg: rgba(9, 9, 13, 0.92);
+  --input-bg: rgba(10, 10, 15, 0.85);
+  --btn-hover-bg: #222231;
+  --btn-hover-border: rgba(255, 255, 255, 0.28);
+  --ghost-hover-bg: rgba(255, 255, 255, 0.06);
+  --badge-bg: rgba(255, 255, 255, 0.06);
+  --badge-dead-bg: rgba(255, 255, 255, 0.04);
+  --badge-dead-border: rgba(255, 255, 255, 0.08);
+  --tile-dead-bg: rgba(12, 12, 18, 0.6);
+  --avatar-dead-bg: #272732;
+  --chat-item-bg: rgba(255, 255, 255, 0.035);
+  --banner-bg: linear-gradient(90deg, rgba(24, 24, 35, 0.95), rgba(14, 14, 20, 0.92));
+  --banner-night-bg: linear-gradient(90deg, rgba(60, 10, 26, 0.85), rgba(16, 12, 22, 0.95));
+  --banner-day-bg: linear-gradient(90deg, rgba(55, 36, 10, 0.65), rgba(18, 18, 28, 0.95));
+  --timer-bg: rgba(0, 0, 0, 0.4);
+  --role-front-bg: linear-gradient(145deg, #171724, #0d0d14);
+
   --border: rgba(255, 255, 255, 0.09);
   --border-strong: rgba(255, 255, 255, 0.18);
 
@@ -13,19 +32,84 @@
   --crimson: #e11d48;
   --crimson-soft: rgba(225, 29, 72, 0.16);
   --crimson-glow: rgba(225, 29, 72, 0.35);
+  --mafia-text: #fda4af;
 
   --civilian: #38bdf8;
   --civilian-soft: rgba(56, 189, 248, 0.14);
+  --civilian-text: #bae6fd;
+  --civilian-icon: #7dd3fc;
 
   --gold: #f59e0b;
   --gold-soft: rgba(245, 158, 11, 0.15);
+  --gold-text: #fde68a;
 
   --green: #22c55e;
   --green-soft: rgba(34, 197, 94, 0.15);
+  --green-text: #bbf7d0;
+
+  --alert-error-text: #fecdd3;
+  --alert-info-text: #e0f2fe;
+  --alert-gold-text: #fef3c7;
 
   --radius: 14px;
   --radius-sm: 10px;
   --shadow: 0 18px 48px rgba(0, 0, 0, 0.48);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f4f1ea;
+  --bg-elevated: #ebe6dc;
+  --bg-card: #ffffff;
+  --bg-glass: rgba(255, 253, 249, 0.9);
+  --topbar-bg: rgba(250, 248, 243, 0.88);
+  --mobile-shell-bg: rgba(255, 253, 249, 0.96);
+  --input-bg: #ffffff;
+  --btn-hover-bg: #efeae0;
+  --btn-hover-border: rgba(23, 22, 29, 0.3);
+  --ghost-hover-bg: rgba(23, 22, 29, 0.06);
+  --badge-bg: rgba(23, 22, 29, 0.06);
+  --badge-dead-bg: rgba(23, 22, 29, 0.05);
+  --badge-dead-border: rgba(23, 22, 29, 0.12);
+  --tile-dead-bg: rgba(226, 221, 211, 0.65);
+  --avatar-dead-bg: #a39fae;
+  --chat-item-bg: rgba(23, 22, 29, 0.045);
+  --banner-bg: linear-gradient(90deg, rgba(255, 253, 249, 0.96), rgba(238, 232, 221, 0.95));
+  --banner-night-bg: linear-gradient(90deg, rgba(254, 226, 232, 0.9), rgba(244, 236, 247, 0.95));
+  --banner-day-bg: linear-gradient(90deg, rgba(254, 243, 199, 0.88), rgba(240, 249, 255, 0.95));
+  --timer-bg: rgba(23, 22, 29, 0.08);
+  --role-front-bg: linear-gradient(145deg, #ffffff, #ebe4d6);
+
+  --border: rgba(23, 22, 29, 0.11);
+  --border-strong: rgba(23, 22, 29, 0.22);
+
+  --text: #17161d;
+  --text-muted: #524f5e;
+  --text-dim: #757184;
+
+  --crimson: #e11d48;
+  --crimson-soft: rgba(225, 29, 72, 0.12);
+  --crimson-glow: rgba(225, 29, 72, 0.2);
+  --mafia-text: #be123c;
+
+  --civilian: #0284c7;
+  --civilian-soft: rgba(2, 132, 199, 0.12);
+  --civilian-text: #0369a1;
+  --civilian-icon: #0284c7;
+
+  --gold: #d97706;
+  --gold-soft: rgba(217, 119, 6, 0.14);
+  --gold-text: #b45309;
+
+  --green: #16a34a;
+  --green-soft: rgba(22, 163, 74, 0.14);
+  --green-text: #15803d;
+
+  --alert-error-text: #9f1239;
+  --alert-info-text: #075985;
+  --alert-gold-text: #92400e;
+
+  --shadow: 0 12px 32px rgba(24, 22, 34, 0.08);
 }
 
 * {
@@ -60,6 +144,24 @@ body.theme-day {
   background-image:
     radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.16), transparent 55%),
     radial-gradient(circle at 15% 90%, rgba(56, 189, 248, 0.12), transparent 45%);
+}
+
+:root[data-theme='light'] body {
+  background-image:
+    radial-gradient(circle at 15% 10%, rgba(225, 29, 72, 0.08), transparent 42%),
+    radial-gradient(circle at 85% 90%, rgba(2, 132, 199, 0.07), transparent 44%);
+}
+
+:root[data-theme='light'] body.theme-night {
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(225, 29, 72, 0.13), transparent 55%),
+    radial-gradient(circle at 85% 95%, rgba(126, 34, 206, 0.09), transparent 45%);
+}
+
+:root[data-theme='light'] body.theme-day {
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(217, 119, 6, 0.12), transparent 55%),
+    radial-gradient(circle at 15% 90%, rgba(2, 132, 199, 0.09), transparent 45%);
 }
 
 h1,
@@ -197,12 +299,12 @@ select {
     height: calc(100vh - 32px);
     max-height: 860px;
     margin: 16px auto;
-    border: 2px solid rgba(255, 255, 255, 0.16);
+    border: 2px solid var(--border-strong);
     border-radius: 28px;
     overflow-y: auto;
     overflow-x: hidden;
-    background: rgba(9, 9, 13, 0.92);
-    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72), 0 0 0 6px rgba(255, 255, 255, 0.03);
+    background: var(--mobile-shell-bg);
+    box-shadow: var(--shadow), 0 0 0 6px var(--badge-bg);
   }
 }
 
@@ -211,7 +313,7 @@ select {
   top: 0;
   z-index: 30;
   backdrop-filter: blur(14px);
-  background: rgba(9, 9, 13, 0.82);
+  background: var(--topbar-bg);
   border-bottom: 1px solid var(--border);
   padding: 12px 20px;
   display: flex;
@@ -233,8 +335,8 @@ select {
   height: 34px;
   border-radius: 9px;
   overflow: hidden;
-  background: #0b0b10;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
   display: grid;
   place-items: center;
   box-shadow: 0 4px 16px var(--crimson-glow);
@@ -358,8 +460,8 @@ select {
 }
 
 .btn:hover:not(:disabled) {
-  background: #222231;
-  border-color: rgba(255, 255, 255, 0.28);
+  background: var(--btn-hover-bg);
+  border-color: var(--btn-hover-border);
 }
 
 .btn:active:not(:disabled) {
@@ -383,9 +485,9 @@ select {
 }
 
 .btn-secondary {
-  background: rgba(56, 189, 248, 0.14);
+  background: var(--civilian-soft);
   border-color: rgba(56, 189, 248, 0.35);
-  color: #bae6fd;
+  color: var(--civilian-text);
 }
 
 .btn-secondary:hover:not(:disabled) {
@@ -393,9 +495,9 @@ select {
 }
 
 .btn-gold {
-  background: rgba(245, 158, 11, 0.18);
+  background: var(--gold-soft);
   border-color: rgba(245, 158, 11, 0.42);
-  color: #fde68a;
+  color: var(--gold-text);
 }
 
 .btn-ghost {
@@ -405,7 +507,7 @@ select {
 }
 
 .btn-ghost:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--ghost-hover-bg);
   color: var(--text);
 }
 
@@ -426,7 +528,7 @@ select {
 .input,
 .select {
   width: 100%;
-  background: rgba(10, 10, 15, 0.85);
+  background: var(--input-bg);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   padding: 10px 13px;
@@ -465,37 +567,37 @@ select {
   white-space: nowrap;
   flex-shrink: 0;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--badge-bg);
   color: var(--text-muted);
 }
 
 .badge-mafia {
   background: var(--crimson-soft);
   border-color: rgba(225, 29, 72, 0.45);
-  color: #fda4af;
+  color: var(--mafia-text);
 }
 
 .badge-civilian {
   background: var(--civilian-soft);
   border-color: rgba(56, 189, 248, 0.4);
-  color: #bae6fd;
+  color: var(--civilian-text);
 }
 
 .badge-gold {
   background: var(--gold-soft);
   border-color: rgba(245, 158, 11, 0.4);
-  color: #fde68a;
+  color: var(--gold-text);
 }
 
 .badge-green {
   background: var(--green-soft);
   border-color: rgba(34, 197, 94, 0.4);
-  color: #bbf7d0;
+  color: var(--green-text);
 }
 
 .badge-dead {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.08);
+  background: var(--badge-dead-bg);
+  border-color: var(--badge-dead-border);
   color: var(--text-dim);
 }
 
@@ -510,19 +612,19 @@ select {
 .alert-error {
   background: rgba(225, 29, 72, 0.14);
   border-color: rgba(225, 29, 72, 0.45);
-  color: #fecdd3;
+  color: var(--alert-error-text);
 }
 
 .alert-info {
   background: rgba(56, 189, 248, 0.1);
   border-color: rgba(56, 189, 248, 0.3);
-  color: #e0f2fe;
+  color: var(--alert-info-text);
 }
 
 .alert-gold {
   background: rgba(245, 158, 11, 0.12);
   border-color: rgba(245, 158, 11, 0.35);
-  color: #fef3c7;
+  color: var(--alert-gold-text);
 }
 
 /* Hero & Mode Cards */
@@ -591,8 +693,16 @@ select {
 .hero p {
   margin: 0 auto;
   max-width: 560px;
-  color: var(--text-muted);
+  color: #d6d3df;
   line-height: 1.6;
+}
+
+.hero-card .badge-mafia {
+  color: #fda4af;
+}
+
+.hero-card .badge-civilian {
+  color: #bae6fd;
 }
 
 .mode-card {
@@ -629,7 +739,7 @@ button.player-tile {
 }
 
 button.player-tile:hover:not(:disabled) {
-  border-color: rgba(255, 255, 255, 0.3);
+  border-color: var(--btn-hover-border);
   transform: translateY(-1px);
 }
 
@@ -651,7 +761,7 @@ button.player-tile:disabled {
 
 .player-tile.dead {
   opacity: 0.5;
-  background: rgba(12, 12, 18, 0.6);
+  background: var(--tile-dead-bg);
 }
 
 .player-avatar {
@@ -714,7 +824,7 @@ button.player-tile:disabled {
 }
 
 .role-card-front {
-  background: linear-gradient(145deg, #171724, #0d0d14);
+  background: var(--role-front-bg);
 }
 
 .role-card-back {
@@ -724,6 +834,10 @@ button.player-tile:disabled {
 .role-card-back.mafia {
   background: linear-gradient(155deg, #4c0519 0%, #1c0810 100%);
   border-color: rgba(225, 29, 72, 0.55);
+}
+
+.role-card-back .badge-mafia {
+  color: #fda4af;
 }
 
 .role-card-back.civilian {
@@ -746,13 +860,13 @@ button.player-tile:disabled {
   line-height: 1.4;
   padding: 7px 10px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.035);
+  background: var(--chat-item-bg);
 }
 
 .chat-item.system {
-  background: rgba(245, 158, 11, 0.08);
+  background: rgba(245, 158, 11, 0.1);
   border-left: 2px solid var(--gold);
-  color: #fde68a;
+  color: var(--gold-text);
 }
 
 .chat-item.mafia {
@@ -769,17 +883,17 @@ button.player-tile:disabled {
   padding: 14px 18px;
   border-radius: var(--radius);
   border: 1px solid var(--border-strong);
-  background: linear-gradient(90deg, rgba(24, 24, 35, 0.95), rgba(14, 14, 20, 0.92));
+  background: var(--banner-bg);
 }
 
 .phase-banner.night {
   border-color: rgba(225, 29, 72, 0.45);
-  background: linear-gradient(90deg, rgba(60, 10, 26, 0.85), rgba(16, 12, 22, 0.95));
+  background: var(--banner-night-bg);
 }
 
 .phase-banner.day {
   border-color: rgba(245, 158, 11, 0.4);
-  background: linear-gradient(90deg, rgba(55, 36, 10, 0.65), rgba(18, 18, 28, 0.95));
+  background: var(--banner-day-bg);
 }
 
 .timer-pill {
@@ -788,12 +902,12 @@ button.player-tile:disabled {
   font-size: 1rem;
   padding: 6px 12px;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.4);
+  background: var(--timer-bg);
   border: 1px solid var(--border-strong);
 }
 
 .timer-pill.urgent {
-  color: #fda4af;
+  color: var(--mafia-text);
   border-color: var(--crimson);
 }
 
@@ -813,4 +927,40 @@ button.player-tile:disabled {
 
 .center {
   text-align: center;
+}
+
+.back-to-top-btn {
+  position: fixed;
+  right: 18px;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.back-to-top-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--crimson);
+  color: var(--mafia-text);
+  background: var(--btn-hover-bg);
+}
+
+.back-to-top-btn:active {
+  transform: translateY(0);
+}
+
+@media (min-width: 521px) {
+  .app-shell.mobile-client .back-to-top-btn {
+    right: max(18px, calc(50vw - 192px));
+    bottom: 30px;
+  }
 }

@@ -71,7 +71,7 @@ export default function PlayerRoster({
               <div className="row" style={{ gap: 8, minWidth: 0 }}>
                 <span
                   className="player-avatar"
-                  style={{ background: player.alive ? avatarColor : '#272732' }}
+                  style={{ background: player.alive ? avatarColor : 'var(--avatar-dead-bg)' }}
                   aria-hidden="true"
                 >
                   {getInitials(player.name)}
@@ -84,17 +84,17 @@ export default function PlayerRoster({
               <div className="row" style={{ gap: 4, flexShrink: 0 }}>
                 {hostId === player.id && (
                   <span title="Host">
-                    <Crown size={14} color="#f59e0b" />
+                    <Crown size={14} color="var(--gold)" />
                   </span>
                 )}
                 {showConnection && !player.connected && (
                   <span title="Disconnected">
-                    <WifiOff size={14} color="#fda4af" />
+                    <WifiOff size={14} color="var(--mafia-text)" />
                   </span>
                 )}
                 {!player.alive && (
                   <span title="Eliminated">
-                    <Skull size={14} color="#9c98a6" />
+                    <Skull size={14} color="var(--text-muted)" />
                   </span>
                 )}
               </div>

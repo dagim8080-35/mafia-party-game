@@ -197,7 +197,7 @@ export default function MultiplayerGame({ room, emitAck, onLeave, onPhaseTheme }
               {room.code}
             </span>
             <button type="button" className="btn btn-sm" onClick={copyInviteLink}>
-              {copied ? <Check size={14} color="#22c55e" /> : <Copy size={14} />}
+              {copied ? <Check size={14} color="var(--green)" /> : <Copy size={14} />}
               {copied ? 'Copied Code' : 'Copy Code'}
             </button>
           </div>
@@ -426,7 +426,7 @@ export default function MultiplayerGame({ room, emitAck, onLeave, onPhaseTheme }
             <div className="card stack-md">
               <div className="row-between">
                 <div className="row">
-                  <Moon size={20} color="#fda4af" />
+                  <Moon size={20} color="var(--mafia-text)" />
                   <h2 style={{ margin: 0 }}>Night {room.round}</h2>
                 </div>
                 <span className="badge badge-mafia">Cover of Darkness</span>
@@ -459,7 +459,7 @@ export default function MultiplayerGame({ room, emitAck, onLeave, onPhaseTheme }
                 </>
               ) : (
                 <div className="card-subtle center stack-sm" style={{ padding: '28px 16px' }}>
-                  <Moon size={34} color="#9c98a6" style={{ margin: '0 auto' }} />
+                  <Moon size={34} color="var(--text-muted)" style={{ margin: '0 auto' }} />
                   <h3 style={{ margin: 0 }}>
                     {me?.alive ? 'You are asleep...' : 'Watching from the shadows'}
                   </h3>
@@ -483,7 +483,7 @@ export default function MultiplayerGame({ room, emitAck, onLeave, onPhaseTheme }
 
           {room.phase === PHASES.DAWN && (
             <div className="card stack-md center">
-              <Sun size={34} color="#fde68a" style={{ margin: '0 auto' }} />
+              <Sun size={34} color="var(--gold-text)" style={{ margin: '0 auto' }} />
               <h2 style={{ margin: 0 }}>Dawn — Day {room.round}</h2>
               <p style={{ fontSize: '1.08rem', margin: 0 }}>{room.lastEvent?.message}</p>
               {room.lastEvent?.eliminatedRole && (
@@ -529,7 +529,7 @@ export default function MultiplayerGame({ room, emitAck, onLeave, onPhaseTheme }
             <div className="card stack-md">
               <div className="row-between">
                 <div className="row">
-                  <Sun size={20} color="#fde68a" />
+                  <Sun size={20} color="var(--gold-text)" />
                   <h2 style={{ margin: 0 }}>Day {room.round} Discussion</h2>
                 </div>
                 <span className="badge badge-gold">Debate</span>
@@ -575,7 +575,7 @@ export default function MultiplayerGame({ room, emitAck, onLeave, onPhaseTheme }
             <div className="card stack-md">
               <div className="row-between">
                 <div className="row">
-                  <Vote size={20} color="#fde68a" />
+                  <Vote size={20} color="var(--gold-text)" />
                   <h2 style={{ margin: 0 }}>Day {room.round} Vote</h2>
                 </div>
                 <span className="badge badge-gold">
@@ -625,7 +625,7 @@ export default function MultiplayerGame({ room, emitAck, onLeave, onPhaseTheme }
 
           {room.phase === PHASES.DAY_RESULT && (
             <div className="card stack-md center">
-              <Vote size={32} color="#fde68a" style={{ margin: '0 auto' }} />
+              <Vote size={32} color="var(--gold-text)" style={{ margin: '0 auto' }} />
               <h2 style={{ margin: 0 }}>Day {room.round} Verdict</h2>
               <p style={{ fontSize: '1.08rem', margin: 0 }}>{room.lastEvent?.message}</p>
               {room.lastEvent?.eliminatedRole && (
@@ -678,7 +678,7 @@ export default function MultiplayerGame({ room, emitAck, onLeave, onPhaseTheme }
             <div className="card stack-md center">
               <Trophy
                 size={42}
-                color={room.winnerInfo?.winner === ROLES.MAFIA ? '#fda4af' : '#7dd3fc'}
+                color={room.winnerInfo?.winner === ROLES.MAFIA ? 'var(--mafia-text)' : 'var(--civilian-icon)'}
                 style={{ margin: '0 auto' }}
               />
               <div>
@@ -731,8 +731,8 @@ export default function MultiplayerGame({ room, emitAck, onLeave, onPhaseTheme }
               {peekRole ? (
                 <div className="stack-sm">
                   <div className="row">
-                    {isMafia ? <Skull size={18} color="#fda4af" /> : <Shield size={18} color="#7dd3fc" />}
-                    <strong style={{ color: isMafia ? '#fda4af' : '#bae6fd' }}>
+                    {isMafia ? <Skull size={18} color="var(--mafia-text)" /> : <Shield size={18} color="var(--civilian-icon)" />}
+                    <strong style={{ color: isMafia ? 'var(--mafia-text)' : 'var(--civilian-text)' }}>
                       {isMafia ? 'MAFIA' : 'CIVILIAN'}
                     </strong>
                   </div>
