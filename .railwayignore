@@ -5,6 +5,7 @@ android-app/
 store-assets/
 qr-codes/
 scripts/
+keystore-backup/
 APP_LINKS.md
 app-links.json
 *.apk

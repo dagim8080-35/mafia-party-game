@@ -8,6 +8,7 @@ client/dist/
 *.jks
 *.keystore
 keystore.properties
+keystore-backup/
 .DS_Store
 Thumbs.db
 android-app/.gradle/
