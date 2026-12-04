@@ -13,7 +13,7 @@ A full-stack **Mafia (Mafia vs Civilian)** party game supporting both **Live Mul
   - Configurable Mafia count, Night/Discussion/Voting timers, public vs anonymous ballots, and role reveal on elimination.
   - Server-side role privacy, rate limiting, origin allowlisting, and HTTP security headers.
 - **Local Pass & Play Mode**
-  - Runs offline on a single device for 4–16 players.
+  - Runs offline on a single device for 4–21 players.
   - Privacy curtains and interactive 3D flip dossier cards (role content stays unmounted until flipped).
   - Masked night turns for every living player (Civilians get a decoy screen so timing doesn't leak roles).
   - Choice between **Quick Group Vote** (out loud) and **Secret Ballot** (pass the device).

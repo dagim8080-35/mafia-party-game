@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
-import { Users, Smartphone, Globe, Shield, Skull, ArrowRight, Lock } from 'lucide-react';
+import { Users, Smartphone, Globe, Shield, Skull, ArrowRight, Lock, RefreshCw } from 'lucide-react';
+import { MIN_PLAYERS, MAX_PLAYERS } from '@shared/gameEngine.js';
 
 export default function HomeScreen({
   connected,
   accessCode = '',
   accessRequired = false,
   accessError = '',
+  connectionError = '',
   onUpdateAccessCode = null,
+  onRetryConnection = null,
   kickedMessage,
   onClearKicked,
   onStartLocal,
@@ -95,9 +98,22 @@ export default function HomeScreen({
               <Globe size={22} color="var(--mafia-text)" />
               <h2 style={{ margin: 0, fontSize: '1.25rem' }}>Live Multiplayer</h2>
             </div>
-            <span className={`badge ${connected ? 'badge-green' : 'badge-dead'}`}>
-              {connected ? 'Server Online' : accessRequired ? 'Locked' : 'Connecting...'}
-            </span>
+            <div className="row" style={{ gap: 6 }}>
+              <span className={`badge ${connected ? 'badge-green' : 'badge-dead'}`}>
+                {connected ? 'Server Online' : accessRequired ? 'Locked' : 'Connecting...'}
+              </span>
+              {!connected && !accessRequired && onRetryConnection && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ minHeight: 28, padding: '3px 8px' }}
+                  onClick={onRetryConnection}
+                  title="Reconnect to live multiplayer server"
+                >
+                  <RefreshCw size={12} /> Retry
+                </button>
+              )}
+            </div>
           </div>
 
           <p className="muted small" style={{ margin: 0 }}>
@@ -105,8 +121,8 @@ export default function HomeScreen({
             8-character room code, with private Mafia night chat and live town voting.
           </p>
 
-          {(error || accessError) && (
-            <div className="alert alert-error">{error || accessError}</div>
+          {(error || accessError || (!connected && connectionError)) && (
+            <div className="alert alert-error">{error || accessError || connectionError}</div>
           )}
 
           {accessRequired && !connected && (
@@ -196,7 +212,7 @@ export default function HomeScreen({
             <div className="card-subtle stack-sm">
               <div className="row small">
                 <Users size={15} color="var(--civilian-icon)" />
-                <span>Supports 4–16 players offline</span>
+                <span>Supports {MIN_PLAYERS}–{MAX_PLAYERS} players offline</span>
               </div>
               <div className="row small muted">
                 <span>• Masked night turns for every player so Civilians stay hidden</span>

@@ -22,7 +22,9 @@ export default function App() {
     accessCode,
     accessRequired,
     accessError,
+    connectionError,
     updateAccessCode,
+    retryConnection,
     roomState,
     kickedMessage,
     clearKickedMessage,
@@ -231,7 +233,9 @@ export default function App() {
           accessCode={accessCode}
           accessRequired={accessRequired}
           accessError={accessError}
+          connectionError={connectionError}
           onUpdateAccessCode={updateAccessCode}
+          onRetryConnection={retryConnection}
           kickedMessage={kickedMessage}
           onClearKicked={clearKickedMessage}
           onStartLocal={() => setMode('local')}

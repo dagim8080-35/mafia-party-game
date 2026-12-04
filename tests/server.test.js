@@ -246,3 +246,33 @@ test('APP_ACCESS_CODE blocks unauthorized socket connections and admits valid ac
     serverProc.kill();
   }
 });
+
+test('TRUST_PROXY isolates rate-limit buckets by X-Forwarded-For client IP', async () => {
+  const port = 3097;
+  const serverProc = await startTestServer(port, { TRUST_PROXY: 'true' });
+  const clients = [];
+
+  try {
+    const clientA = await connectClient(port, {
+      extraHeaders: { 'x-forwarded-for': '203.0.113.10, 10.0.0.1' },
+    });
+    const clientB = await connectClient(port, {
+      extraHeaders: { 'x-forwarded-for': '203.0.113.20, 10.0.0.1' },
+    });
+    clients.push(clientA, clientB);
+
+    for (let i = 0; i < 8; i += 1) {
+      const res = await clientA.emitAck('room:create', { name: `A${i}` });
+      assert.equal(res.ok, true);
+    }
+
+    const blockedA = await clientA.emitAck('room:create', { name: 'A9' });
+    assert.equal(blockedA.ok, false);
+
+    const allowedB = await clientB.emitAck('room:create', { name: 'B1' });
+    assert.equal(allowedB.ok, true);
+  } finally {
+    for (const c of clients) c.disconnect();
+    serverProc.kill();
+  }
+});

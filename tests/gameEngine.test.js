@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   ROLES,
   MIN_PLAYERS,
+  MAX_PLAYERS,
   getMaxMafiaCount,
   getRecommendedMafiaCount,
   assignRoles,
@@ -153,4 +154,25 @@ test('applyElimination updates alive status and round metadata', () => {
   assert.equal(updated.find((p) => p.id === 'p2').alive, false);
   assert.equal(updated.find((p) => p.id === 'p2').eliminatedOnRound, 2);
   assert.equal(updated.find((p) => p.id === 'p2').eliminatedBy, 'mafia');
+});
+
+test('supports up to 21 players with balanced mafia counts and night resolution', () => {
+  assert.equal(MAX_PLAYERS, 21);
+  assert.equal(getMaxMafiaCount(21), 10);
+  assert.equal(getRecommendedMafiaCount(21), 5);
+
+  const assigned = assignRoles(makePlayers(21), 5);
+  const mafia = assigned.filter((p) => p.role === ROLES.MAFIA);
+  const civilians = assigned.filter((p) => p.role === ROLES.CIVILIAN);
+  assert.equal(assigned.length, 21);
+  assert.equal(mafia.length, 5);
+  assert.equal(civilians.length, 16);
+
+  assert.throws(() => assignRoles(makePlayers(22), 5));
+
+  const target = civilians[0];
+  const nightVotes = Object.fromEntries(mafia.map((m) => [m.id, target.id]));
+  const result = resolveNightVotes(assigned, nightVotes);
+  assert.equal(result.eliminatedId, target.id);
+  assert.equal(result.voteCounts[target.id], 5);
 });

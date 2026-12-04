@@ -27,8 +27,11 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3001;
 const ROOM_IDLE_TTL_MS = 1000 * 60 * 60 * 4; // 4 hours
 const MAX_ROOMS = 500;
-const MAX_SOCKETS_PER_IP = 30;
+const MAX_SOCKETS_PER_IP = 60;
 const ROOM_CODE_LENGTH = 8;
+const TRUST_PROXY =
+  process.env.TRUST_PROXY === 'true' ||
+  Boolean(process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_PUBLIC_DOMAIN || process.env.RENDER);
 
 const ALLOWED_ORIGINS_ENV = (process.env.ALLOWED_ORIGINS || '')
   .split(',')
@@ -180,6 +183,9 @@ function createSlidingRateLimiter(limit, windowMs) {
 
 const app = express();
 app.disable('x-powered-by');
+if (TRUST_PROXY) {
+  app.set('trust proxy', 1);
+}
 
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -303,6 +309,13 @@ const failedJoinIpLimiter = createSlidingRateLimiter(12, 60_000);
 const failedAccessIpLimiter = createSlidingRateLimiter(10, 60_000);
 
 function getClientIp(socket) {
+  if (TRUST_PROXY) {
+    const forwarded = socket.handshake.headers['x-forwarded-for'];
+    if (typeof forwarded === 'string' && forwarded.trim()) {
+      const firstIp = forwarded.split(',')[0].trim();
+      if (firstIp) return firstIp;
+    }
+  }
   return socket.handshake.address || 'unknown';
 }
 

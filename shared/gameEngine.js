@@ -20,7 +20,7 @@ export const PHASES = {
 };
 
 export const MIN_PLAYERS = 4;
-export const MAX_PLAYERS = 16;
+export const MAX_PLAYERS = 21;
 
 /**
  * Returns the recommended Mafia count for a given number of players.

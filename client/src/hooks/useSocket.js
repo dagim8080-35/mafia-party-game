@@ -80,9 +80,11 @@ export function useSocket() {
   const [connectNonce, setConnectNonce] = useState(0);
   const [accessRequired, setAccessRequired] = useState(false);
   const [accessError, setAccessError] = useState('');
+  const [connectionError, setConnectionError] = useState('');
   const [connected, setConnected] = useState(false);
   const [roomState, setRoomState] = useState(null);
   const [kickedMessage, setKickedMessage] = useState(null);
+  const accessBlockedRef = useRef(false);
 
   const updateServerUrl = useCallback((nextUrl) => {
     const trimmed = String(nextUrl || '').trim().replace(/\/+$/, '');
@@ -93,9 +95,24 @@ export function useSocket() {
   const updateAccessCode = useCallback((nextCode) => {
     const trimmed = String(nextCode || '').trim();
     saveAccessCode(trimmed);
+    accessBlockedRef.current = false;
     setAccessError('');
+    setConnectionError('');
     setAccessCodeState(trimmed);
     setConnectNonce((n) => n + 1);
+  }, []);
+
+  const retryConnection = useCallback(() => {
+    accessBlockedRef.current = false;
+    setConnectionError('');
+    const socket = socketRef.current;
+    if (socket) {
+      if (!socket.connected) {
+        socket.connect();
+      }
+    } else {
+      setConnectNonce((n) => n + 1);
+    }
   }, []);
 
   useEffect(() => {
@@ -106,18 +123,23 @@ export function useSocket() {
     }
 
     const socket = io(target, {
-      transports: ['websocket', 'polling'],
+      transports: ['polling', 'websocket'],
       auth: accessCode ? { accessCode } : {},
       autoConnect: true,
-      reconnectionAttempts: 10,
-      reconnectionDelay: 800,
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 8000,
+      timeout: 20000,
     });
     socketRef.current = socket;
 
     socket.on('connect', () => {
+      accessBlockedRef.current = false;
       setConnected(true);
       setAccessRequired(false);
       setAccessError('');
+      setConnectionError('');
       const saved = loadSavedSession();
       if (saved?.code && saved?.token) {
         socket.emit('room:join', { code: saved.code, token: saved.token }, (res) => {
@@ -131,7 +153,9 @@ export function useSocket() {
     socket.on('connect_error', (err) => {
       setConnected(false);
       if (err?.message === 'ACCESS_CODE_REQUIRED') {
+        accessBlockedRef.current = true;
         setAccessRequired(true);
+        setConnectionError('');
         setAccessError(
           accessCode
             ? 'Invalid private access code.'
@@ -139,15 +163,33 @@ export function useSocket() {
         );
         socket.disconnect();
       } else if (err?.message === 'ACCESS_RATE_LIMITED') {
+        accessBlockedRef.current = true;
         setAccessRequired(true);
+        setConnectionError('');
         setAccessError('Too many failed attempts. Please wait a minute.');
         socket.disconnect();
+      } else {
+        setConnectionError('Unable to reach multiplayer server yet — retrying automatically.');
       }
     });
 
     socket.on('disconnect', () => {
       setConnected(false);
     });
+
+    const handleWakeOrOnline = () => {
+      if (!accessBlockedRef.current && !socket.connected) {
+        setConnectionError('');
+        socket.connect();
+      }
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        handleWakeOrOnline();
+      }
+    };
+    window.addEventListener('online', handleWakeOrOnline);
+    document.addEventListener('visibilitychange', handleVisibility);
 
     socket.on('room:state', (nextState) => {
       setRoomState(nextState);
@@ -160,6 +202,8 @@ export function useSocket() {
     });
 
     return () => {
+      window.removeEventListener('online', handleWakeOrOnline);
+      document.removeEventListener('visibilitychange', handleVisibility);
       socket.disconnect();
       socketRef.current = null;
       setConnected(false);
@@ -169,11 +213,25 @@ export function useSocket() {
   const emitAck = useCallback((event, payload = {}) => {
     return new Promise((resolve) => {
       const socket = socketRef.current;
-      if (!socket) {
-        return resolve({ ok: false, error: 'Socket not initialized.' });
+      if (!socket || !socket.connected) {
+        if (socket && !accessBlockedRef.current) {
+          socket.connect();
+        }
+        return resolve({ ok: false, error: 'Connection lost. Reconnecting to server...' });
       }
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          resolve({ ok: false, error: 'Server response timed out. Please try again.' });
+        }
+      }, 10000);
       socket.emit(event, payload, (res) => {
-        resolve(res || { ok: false, error: 'No response from server.' });
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(res || { ok: false, error: 'No response from server.' });
+        }
       });
     });
   }, []);
@@ -216,7 +274,9 @@ export function useSocket() {
     accessCode,
     accessRequired,
     accessError,
+    connectionError,
     updateAccessCode,
+    retryConnection,
     roomState,
     kickedMessage,
     clearKickedMessage: () => setKickedMessage(null),

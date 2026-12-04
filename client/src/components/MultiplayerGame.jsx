@@ -21,6 +21,7 @@ import {
   ROLES,
   PHASES,
   MIN_PLAYERS,
+  MAX_PLAYERS,
   getMaxMafiaCount,
   getRecommendedMafiaCount,
 } from '@shared/gameEngine.js';
@@ -230,7 +231,7 @@ export default function MultiplayerGame({ room, emitAck, onLeave, onPhaseTheme }
           {room.phase === PHASES.LOBBY && (
             <div className="card stack-md">
               <div className="row-between">
-                <h2 style={{ margin: 0 }}>Lobby ({room.players.length}/16)</h2>
+                <h2 style={{ margin: 0 }}>Lobby ({room.players.length}/{MAX_PLAYERS})</h2>
                 {isHost && <span className="badge badge-gold"><Crown size={12} /> You are Host</span>}
               </div>
 
