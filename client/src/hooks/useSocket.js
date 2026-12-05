@@ -6,6 +6,10 @@ const SESSION_KEY = 'mafia_room_session';
 const SERVER_URL_KEY = 'mafia_server_url';
 const ACCESS_CODE_KEY = 'mafia_access_code';
 const DEFAULT_APK_SERVER = 'https://mafia-app-production-9f26330d.up.railway.app';
+const ENV_SERVER_URL =
+  typeof import.meta !== 'undefined' && import.meta.env?.VITE_SERVER_URL
+    ? String(import.meta.env.VITE_SERVER_URL)
+    : '';
 
 export function isEmbeddedApp() {
   try {
@@ -94,7 +98,10 @@ export function saveSession(session) {
 export function useSocket() {
   const socketRef = useRef(null);
   const embedded = isEmbeddedApp();
-  const [serverUrl, setServerUrlState] = useState(() => (embedded ? loadServerUrl() : ''));
+  const envServerUrl = isSafeServerUrl(ENV_SERVER_URL)
+    ? ENV_SERVER_URL.trim().replace(/\/+$/, '')
+    : '';
+  const [serverUrl, setServerUrlState] = useState(() => (embedded ? loadServerUrl() : envServerUrl));
   const [accessCode, setAccessCodeState] = useState(() => loadAccessCode());
   const [connectNonce, setConnectNonce] = useState(0);
   const [accessRequired, setAccessRequired] = useState(false);
@@ -136,7 +143,7 @@ export function useSocket() {
   }, []);
 
   useEffect(() => {
-    const target = embedded ? serverUrl || undefined : undefined;
+    const target = serverUrl || undefined;
     if (embedded && !target) {
       setConnected(false);
       return undefined;
