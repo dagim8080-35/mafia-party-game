@@ -627,6 +627,10 @@ function detachSocketSeat(socket, reason = 'left') {
 
   if (room.phase === PHASES.LOBBY && reason === 'left') {
     room.players = room.players.filter((p) => p.id !== player.id);
+    room.settings.mafiaCount = Math.min(
+      getMaxMafiaCount(Math.max(MIN_PLAYERS, room.players.length)),
+      room.settings.mafiaCount
+    );
     addPublicLog(room, `${player.name} left the room.`);
   } else {
     player.connected = false;
@@ -858,6 +862,10 @@ io.on('connection', (socket) => {
     if (!target) return cb({ ok: false, error: 'Player not found.' });
 
     room.players = room.players.filter((p) => p.id !== targetId);
+    room.settings.mafiaCount = Math.min(
+      getMaxMafiaCount(Math.max(MIN_PLAYERS, room.players.length)),
+      room.settings.mafiaCount
+    );
     if (target.socketId) {
       socketToSeat.delete(target.socketId);
       io.to(target.socketId).emit('room:kicked', { message: 'You were removed from the room by the host.' });

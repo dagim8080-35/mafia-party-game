@@ -154,7 +154,10 @@ export default function PassAndPlayGame({ onExit, onPhaseTheme }) {
     setLastEvent(null);
     setWinnerInfo(null);
     setNightVotes({});
+    setSelectedNightTarget(null);
     setDayVotes({});
+    setSelectedDayTarget(null);
+    setTimerPaused(false);
     setTurnIndex(0);
     setCurtainOpen(false);
     setCardFlipped(false);
@@ -180,7 +183,10 @@ export default function PassAndPlayGame({ onExit, onPhaseTheme }) {
   }
 
   function finishPlayerNightTurn() {
+    if (phase !== PHASES.NIGHT || !curtainOpen) return;
     const current = livingPlayers[turnIndex];
+    if (!current) return;
+    if (current.role === ROLES.MAFIA && !selectedNightTarget) return;
     const updatedVotes = { ...nightVotes };
     if (current.role === ROLES.MAFIA && selectedNightTarget) {
       updatedVotes[current.id] = selectedNightTarget;
@@ -271,8 +277,9 @@ export default function PassAndPlayGame({ onExit, onPhaseTheme }) {
   }
 
   function submitSecretBallot() {
-    if (!selectedDayTarget) return;
+    if (phase !== PHASES.DAY_VOTING || !curtainOpen || !selectedDayTarget) return;
     const current = livingPlayers[turnIndex];
+    if (!current) return;
     const updated = { ...dayVotes, [current.id]: selectedDayTarget };
     setDayVotes(updated);
     setSelectedDayTarget(null);
