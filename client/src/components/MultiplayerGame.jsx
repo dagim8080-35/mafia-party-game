@@ -24,6 +24,7 @@ import {
   MAX_PLAYERS,
   getMaxMafiaCount,
   getRecommendedMafiaCount,
+  sanitizeText,
 } from '@shared/gameEngine.js';
 import RoleCard from './RoleCard.jsx';
 import PlayerRoster from './PlayerRoster.jsx';
@@ -158,7 +159,7 @@ export default function MultiplayerGame({ room, emitAck, onLeave, onPhaseTheme }
 
   async function sendChat(e) {
     e.preventDefault();
-    const text = chatInput.trim();
+    const text = sanitizeText(chatInput, 280);
     if (!text) return;
     const res = await runAction('chat:send', { channel: chatTab, text });
     if (res.ok) setChatInput('');

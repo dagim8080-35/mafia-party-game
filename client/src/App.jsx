@@ -166,7 +166,7 @@ export default function App() {
         <div className="row topbar-actions">
           {!embedded && (
             <a
-              href={`${isMobileClient ? '/' : '/M'}${window.location.search || ''}`}
+              href={isMobileClient ? '/' : '/M'}
               className="btn btn-ghost btn-sm topbar-icon-btn"
               title={isMobileClient ? 'Switch to Desktop view' : 'Switch to Mobile (/M) view'}
               aria-label={isMobileClient ? 'Switch to Desktop view' : 'Switch to Mobile view'}

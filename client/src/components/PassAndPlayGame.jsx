@@ -27,6 +27,7 @@ import {
   resolveNightVotes,
   resolveDayVotes,
   applyElimination,
+  sanitizeText,
 } from '@shared/gameEngine.js';
 import RoleCard from './RoleCard.jsx';
 import PlayerRoster from './PlayerRoster.jsx';
@@ -115,7 +116,7 @@ export default function PassAndPlayGame({ onExit, onPhaseTheme }) {
   function addPlayer(e) {
     e.preventDefault();
     setSetupError('');
-    const trimmed = newPlayerName.trim().slice(0, 24);
+    const trimmed = sanitizeText(newPlayerName, 24);
     if (!trimmed) return;
     if (setupNames.length >= MAX_PLAYERS) {
       setSetupError(`Maximum ${MAX_PLAYERS} players supported.`);

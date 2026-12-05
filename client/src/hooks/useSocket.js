@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { io } from 'socket.io-client';
+import { sanitizeText } from '@shared/gameEngine.js';
 
 const SESSION_KEY = 'mafia_room_session';
 const SERVER_URL_KEY = 'mafia_server_url';
@@ -17,9 +18,27 @@ export function isEmbeddedApp() {
   }
 }
 
+export function isSafeServerUrl(url) {
+  if (typeof url !== 'string' || !url.trim()) return false;
+  try {
+    const parsed = new URL(url.trim());
+    if (parsed.protocol === 'https:') return true;
+    if (
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export function loadServerUrl() {
   try {
-    return localStorage.getItem(SERVER_URL_KEY) || DEFAULT_APK_SERVER;
+    const stored = localStorage.getItem(SERVER_URL_KEY) || '';
+    return isSafeServerUrl(stored) ? stored.replace(/\/+$/, '') : DEFAULT_APK_SERVER;
   } catch {
     return DEFAULT_APK_SERVER;
   }
@@ -27,7 +46,7 @@ export function loadServerUrl() {
 
 export function saveServerUrl(url) {
   try {
-    if (url) localStorage.setItem(SERVER_URL_KEY, url);
+    if (isSafeServerUrl(url)) localStorage.setItem(SERVER_URL_KEY, url.trim().replace(/\/+$/, ''));
     else localStorage.removeItem(SERVER_URL_KEY);
   } catch {
     // ignore storage errors
@@ -88,12 +107,13 @@ export function useSocket() {
 
   const updateServerUrl = useCallback((nextUrl) => {
     const trimmed = String(nextUrl || '').trim().replace(/\/+$/, '');
+    if (!isSafeServerUrl(trimmed)) return;
     saveServerUrl(trimmed);
     setServerUrlState(trimmed);
   }, []);
 
   const updateAccessCode = useCallback((nextCode) => {
-    const trimmed = String(nextCode || '').trim();
+    const trimmed = sanitizeText(nextCode, 64);
     saveAccessCode(trimmed);
     accessBlockedRef.current = false;
     setAccessError('');

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Users, Smartphone, Globe, Shield, Skull, ArrowRight, Lock, RefreshCw } from 'lucide-react';
-import { MIN_PLAYERS, MAX_PLAYERS } from '@shared/gameEngine.js';
+import { MIN_PLAYERS, MAX_PLAYERS, sanitizeText } from '@shared/gameEngine.js';
 
 export default function HomeScreen({
   connected,
@@ -25,23 +25,25 @@ export default function HomeScreen({
   function handleUnlockAccess(e) {
     e.preventDefault();
     setError('');
-    if (!accessDraft.trim()) {
+    const cleanAccess = sanitizeText(accessDraft, 64);
+    if (!cleanAccess) {
       setError('Enter your private access code.');
       return;
     }
-    onUpdateAccessCode?.(accessDraft.trim());
+    onUpdateAccessCode?.(cleanAccess);
   }
 
   async function handleCreate(e) {
     e.preventDefault();
     onClearKicked?.();
     setError('');
-    if (!name.trim()) {
+    const cleanName = sanitizeText(name, 24);
+    if (!cleanName) {
       setError('Enter your player name to create a room.');
       return;
     }
     setBusy(true);
-    const res = await onCreateRoom({ name: name.trim() });
+    const res = await onCreateRoom({ name: cleanName });
     setBusy(false);
     if (!res.ok) setError(res.error || 'Could not create room.');
   }
@@ -50,16 +52,18 @@ export default function HomeScreen({
     e.preventDefault();
     onClearKicked?.();
     setError('');
-    if (!name.trim()) {
+    const cleanName = sanitizeText(name, 24);
+    const cleanCode = sanitizeText(roomCode, 12).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!cleanName) {
       setError('Enter your player name to join.');
       return;
     }
-    if (!roomCode.trim()) {
+    if (!cleanCode) {
       setError('Enter the private room code.');
       return;
     }
     setBusy(true);
-    const res = await onJoinRoom({ code: roomCode.trim().toUpperCase(), name: name.trim() });
+    const res = await onJoinRoom({ code: cleanCode, name: cleanName });
     setBusy(false);
     if (!res.ok) setError(res.error || 'Could not join room.');
   }

@@ -19,6 +19,7 @@ import {
   resolveNightVotes,
   resolveDayVotes,
   applyElimination,
+  sanitizeText,
 } from '../shared/gameEngine.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -52,36 +53,29 @@ function isOriginAllowed(origin, hostHeader) {
     if (hostHeader && parsed.host === hostHeader) {
       return true;
     }
-    if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
-      return true;
-    }
     // Allow requests from the packaged Android WebView app origin
     if (origin === 'https://appassets.androidplatform.net') {
       return true;
     }
-    // Allow private LAN / mDNS origins on the server port for mobile devices on the same Wi-Fi
-    const isPrivateLan =
-      /^192\.168\.\d{1,3}\.\d{1,3}$/.test(parsed.hostname) ||
-      /^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(parsed.hostname) ||
-      /^172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}$/.test(parsed.hostname) ||
-      parsed.hostname.endsWith('.local');
-    if (isPrivateLan && parsed.port === String(PORT)) {
-      return true;
+    if (process.env.NODE_ENV !== 'production') {
+      if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
+        return true;
+      }
+      // Allow private LAN / mDNS origins in local development on the server port
+      const isPrivateLan =
+        /^192\.168\.\d{1,3}\.\d{1,3}$/.test(parsed.hostname) ||
+        /^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(parsed.hostname) ||
+        /^172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}$/.test(parsed.hostname) ||
+        parsed.hostname.endsWith('.local');
+      if (isPrivateLan && parsed.port === String(PORT)) {
+        return true;
+      }
     }
   } catch {
     return false;
   }
 
   return false;
-}
-
-function sanitizeText(value, maxLength) {
-  if (typeof value !== 'string') return '';
-  // Strip ASCII control chars, zero-width chars, and Unicode bidi override chars
-  const cleaned = value
-    .replace(/[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, '')
-    .trim();
-  return cleaned.slice(0, maxLength);
 }
 
 function clampInt(value, min, max, fallback) {
@@ -132,10 +126,9 @@ function sanitizeSettings(input, playerCount, current = null) {
 
 function safeTokenEquals(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string') return false;
-  const bufA = Buffer.from(a, 'utf8');
-  const bufB = Buffer.from(b, 'utf8');
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
+  const hashA = crypto.createHash('sha256').update(a, 'utf8').digest();
+  const hashB = crypto.createHash('sha256').update(b, 'utf8').digest();
+  return crypto.timingSafeEqual(hashA, hashB);
 }
 
 const APP_ACCESS_CODE = sanitizeText(process.env.APP_ACCESS_CODE || '', 64);
@@ -187,12 +180,24 @@ if (TRUST_PROXY) {
   app.set('trust proxy', 1);
 }
 
-app.use((_req, res, next) => {
+const httpApiLimiter = createSlidingRateLimiter(120, 60_000);
+const httpPageLimiter = createSlidingRateLimiter(600, 60_000);
+
+function getHttpClientIp(req) {
+  return req.ip || req.socket?.remoteAddress || 'unknown';
+}
+
+app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  res.setHeader('X-DNS-Prefetch-Control', 'off');
+  if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
   res.setHeader(
     'Content-Security-Policy',
     [
@@ -205,11 +210,27 @@ app.use((_req, res, next) => {
       "connect-src 'self' ws: wss:",
       "manifest-src 'self'",
       "worker-src 'self'",
+      "object-src 'none'",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
     ].join('; ')
   );
+  next();
+});
+
+app.use((req, res, next) => {
+  if (!httpPageLimiter.consume(getHttpClientIp(req))) {
+    return res.status(429).json({ ok: false, error: 'Too many requests.' });
+  }
+  next();
+});
+
+app.use('/api', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!httpApiLimiter.consume(getHttpClientIp(req))) {
+    return res.status(429).json({ ok: false, error: 'Too many API requests.' });
+  }
   next();
 });
 
@@ -279,6 +300,20 @@ if (fs.existsSync(clientDistDir)) {
   });
 }
 
+app.use('/api', (_req, res) => {
+  res.status(404).json({ ok: false, error: 'API endpoint not found.' });
+});
+
+app.use((err, _req, res, _next) => {
+  if (err?.type === 'entity.parse.failed' || err?.status === 400) {
+    return res.status(400).json({ ok: false, error: 'Invalid JSON payload.' });
+  }
+  if (err?.type === 'entity.too.large' || err?.status === 413) {
+    return res.status(413).json({ ok: false, error: 'Payload too large.' });
+  }
+  return res.status(500).json({ ok: false, error: 'Internal server error.' });
+});
+
 const server = http.createServer(app);
 const io = new Server(server, {
   maxHttpBufferSize: 16 * 1024,
@@ -307,6 +342,7 @@ const chatRateLimiter = createSlidingRateLimiter(10, 10_000);
 const createRoomIpLimiter = createSlidingRateLimiter(8, 60_000);
 const failedJoinIpLimiter = createSlidingRateLimiter(12, 60_000);
 const failedAccessIpLimiter = createSlidingRateLimiter(10, 60_000);
+const connectIpLimiter = createSlidingRateLimiter(60, 60_000);
 
 function getClientIp(socket) {
   if (TRUST_PROXY) {
@@ -657,10 +693,13 @@ function detachSocketSeat(socket, reason = 'left') {
 }
 
 io.use((socket, next) => {
+  const ip = getClientIp(socket);
+  if (!connectIpLimiter.consume(ip)) {
+    return next(new Error('RATE_LIMITED'));
+  }
   if (!hasAccessCodeGate()) {
     return next();
   }
-  const ip = getClientIp(socket);
   const candidate = socket.handshake.auth?.accessCode;
   if (isAuthorizedAccessCode(candidate)) {
     return next();
@@ -1115,6 +1154,9 @@ const cleanupInterval = setInterval(() => {
   createRoomIpLimiter.prune();
   failedJoinIpLimiter.prune();
   failedAccessIpLimiter.prune();
+  connectIpLimiter.prune();
+  httpApiLimiter.prune();
+  httpPageLimiter.prune();
 }, 1000 * 60 * 15).unref();
 
 server.listen(PORT, '0.0.0.0', () => {

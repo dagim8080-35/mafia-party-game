@@ -14,7 +14,7 @@ function startTestServer(port, extraEnv = {}) {
     const timeout = setTimeout(() => {
       child.kill();
       reject(new Error('Server failed to start within timeout'));
-    }, 8000);
+    }, 15000);
 
     child.stdout.on('data', (chunk) => {
       if (chunk.toString().includes('listening')) {
@@ -79,10 +79,27 @@ test('full multiplayer Mafia game flow with role privacy and win detection', asy
     assert.equal(healthRes.status, 200);
     assert.equal(healthRes.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(healthRes.headers.get('x-frame-options'), 'DENY');
+    assert.equal(healthRes.headers.get('cross-origin-resource-policy'), 'same-origin');
+    assert.equal(healthRes.headers.get('x-dns-prefetch-control'), 'off');
+    assert.equal(healthRes.headers.get('cache-control'), 'no-store');
     assert.equal(healthRes.headers.get('x-powered-by'), null);
-    assert.ok(healthRes.headers.get('content-security-policy'));
+    assert.match(healthRes.headers.get('content-security-policy'), /object-src 'none'/);
     const healthJson = await healthRes.json();
     assert.equal(healthJson.ok, true);
+
+    const unknownApiRes = await fetch(`http://127.0.0.1:${port}/api/does-not-exist`);
+    assert.equal(unknownApiRes.status, 404);
+    const unknownApiJson = await unknownApiRes.json();
+    assert.equal(unknownApiJson.ok, false);
+
+    const badJsonRes = await fetch(`http://127.0.0.1:${port}/api/health`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"broken":',
+    });
+    assert.equal(badJsonRes.status, 400);
+    const badJsonBody = await badJsonRes.json();
+    assert.equal(badJsonBody.ok, false);
 
     const indexRes = await fetch(`http://127.0.0.1:${port}/`);
     assert.equal(indexRes.status, 200);
@@ -273,6 +290,33 @@ test('TRUST_PROXY isolates rate-limit buckets by X-Forwarded-For client IP', asy
     assert.equal(allowedB.ok, true);
   } finally {
     for (const c of clients) c.disconnect();
+    serverProc.kill();
+  }
+});
+
+test('production CORS blocks cross-origin localhost while allowing APK origin', async () => {
+  const port = 3095;
+  const serverProc = await startTestServer(port, {
+    NODE_ENV: 'production',
+    ALLOWED_ORIGINS: 'https://mafia.example.com',
+  });
+
+  try {
+    const blockedLocalhost = await fetch(`http://127.0.0.1:${port}/api/health`, {
+      headers: { Origin: 'http://localhost:5173' },
+    });
+    assert.equal(blockedLocalhost.status, 403);
+
+    const allowedApk = await fetch(`http://127.0.0.1:${port}/api/health`, {
+      headers: { Origin: 'https://appassets.androidplatform.net' },
+    });
+    assert.equal(allowedApk.status, 200);
+
+    const allowedConfigured = await fetch(`http://127.0.0.1:${port}/api/health`, {
+      headers: { Origin: 'https://mafia.example.com' },
+    });
+    assert.equal(allowedConfigured.status, 200);
+  } finally {
     serverProc.kill();
   }
 });

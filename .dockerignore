@@ -2,7 +2,14 @@ node_modules
 client/node_modules
 client/dist
 android-app
+store-assets
+qr-codes
+keystore-backup
 *.apk
+*.aab
+*.jks
+*.keystore
+keystore.properties
 tests
 .git
 .env

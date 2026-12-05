@@ -23,6 +23,18 @@ export const MIN_PLAYERS = 4;
 export const MAX_PLAYERS = 21;
 
 /**
+ * Strips ASCII control chars, zero-width chars, and Unicode bidi override chars,
+ * trims whitespace, and clamps length for safe plain-text display.
+ */
+export function sanitizeText(value, maxLength) {
+  if (typeof value !== 'string') return '';
+  return value
+    .replace(/[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, '')
+    .trim()
+    .slice(0, maxLength);
+}
+
+/**
  * Returns the recommended Mafia count for a given number of players.
  * Keeps Civilians strictly outnumbering Mafia while staying balanced.
  */
