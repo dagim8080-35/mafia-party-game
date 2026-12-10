@@ -1,32 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-test('backgrounding or exiting pauses background music immediately and suspends AudioContext', async () => {
+test('backgrounding suspends AudioContext and no background music Audio element is created', async () => {
   const listeners = { window: {}, document: {} };
   const store = new Map();
-  let createdAudio = null;
+  let createdAudioCount = 0;
   let suspendCalls = 0;
 
   class FakeAudio {
-    constructor(src) {
-      this.src = src;
-      this.loop = false;
-      this.preload = '';
-      this.volume = 0;
-      this.paused = true;
-      this.pauseCalls = 0;
-      this.playCalls = 0;
-      createdAudio = this;
-    }
-    addEventListener() {}
-    play() {
-      this.playCalls += 1;
-      this.paused = false;
-      return Promise.resolve();
-    }
-    pause() {
-      this.pauseCalls += 1;
-      this.paused = true;
+    constructor() {
+      createdAudioCount += 1;
     }
   }
 
@@ -49,6 +32,7 @@ test('backgrounding or exiting pauses background music immediately and suspends 
   globalThis.localStorage = {
     getItem: (k) => (store.has(k) ? store.get(k) : null),
     setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
   };
   globalThis.Audio = FakeAudio;
   globalThis.document = {
@@ -71,39 +55,23 @@ test('backgrounding or exiting pauses background music immediately and suspends 
   const sound = await import(`../client/src/utils/sound.js?t=${Date.now()}`);
   sound.initAudioUnlock();
 
-  // Simulate user interaction unlocking audio & starting background music
+  // User gesture unlocks AudioContext for sound effects only; no music Audio is created
   listeners.window.pointerdown[0]();
   await Promise.resolve();
+  assert.equal(createdAudioCount, 0);
 
-  assert.ok(createdAudio, 'Audio element should be created');
-  assert.equal(createdAudio.paused, false);
-  assert.equal(createdAudio.playCalls, 1);
-
-  // Simulate exiting / backgrounding the app on phone
+  // Backgrounding suspends AudioContext
   sound.setAppActive(false);
-  assert.equal(createdAudio.paused, true);
-  assert.equal(createdAudio.volume, 0);
-  assert.ok(createdAudio.pauseCalls >= 1);
   assert.equal(suspendCalls, 1);
 
-  // Returning to the app resumes music if unmuted & enabled
+  // Returning to foreground does not spawn any background music Audio element
   sound.setAppActive(true);
   await Promise.resolve();
-  assert.equal(createdAudio.paused, false);
-  assert.equal(createdAudio.playCalls, 2);
+  assert.equal(createdAudioCount, 0);
 
-  // document visibilitychange -> hidden (browser tab switch / screen lock) also stops music immediately
-  globalThis.document.hidden = true;
-  globalThis.document.visibilityState = 'hidden';
+  // document visibilitychange -> hidden also suspends AudioContext
+  const ctx = globalThis.window.AudioContext;
+  assert.ok(ctx);
   listeners.document.visibilitychange[0]();
-  assert.equal(createdAudio.paused, true);
-  assert.equal(createdAudio.volume, 0);
-
-  // If user explicitly disables music, returning to foreground keeps it paused
-  globalThis.document.hidden = false;
-  globalThis.document.visibilityState = 'visible';
-  sound.setMusicEnabled(false);
-  listeners.document.visibilitychange[0]();
-  assert.equal(createdAudio.paused, true);
-  assert.equal(createdAudio.playCalls, 2);
+  assert.equal(createdAudioCount, 0);
 });

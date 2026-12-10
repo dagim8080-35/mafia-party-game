@@ -20,7 +20,7 @@ android {
     applicationId = "com.mafia.partygame"
     minSdk = 24
     targetSdk = 36
-    versionCode = 2
+    versionCode = 3
     versionName = "1.1"
   }
 
@@ -61,7 +61,7 @@ android {
 
   packaging {
     resources {
-      excludes += "/META-INF/{AL2.0,LGPL2.1}"
+      excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/INDEX.LIST", "META-INF/io.netty.versions.properties")
     }
   }
 }
@@ -81,5 +81,8 @@ dependencies {
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.material3)
 
+  implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+
   testImplementation(libs.junit)
+  testImplementation("org.json:json:20240303")
 }

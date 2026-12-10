@@ -1,15 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUp, Monitor, Moon, Music, Smartphone, Sun, Volume2, VolumeX } from 'lucide-react';
+import { ArrowUp, Monitor, Moon, Smartphone, Sun, Volume2, VolumeX } from 'lucide-react';
 import { useSocket } from './hooks/useSocket.js';
 import {
   initAudioUnlock,
-  isMusicEnabled,
   isSoundMuted,
   playVoteCue,
-  setMusicEnabled,
-  setMusicMood,
   setSoundMuted,
-  stopBackgroundMusic,
 } from './utils/sound.js';
 import HomeScreen from './components/HomeScreen.jsx';
 import PassAndPlayGame from './components/PassAndPlayGame.jsx';
@@ -19,6 +15,12 @@ export default function App() {
   const {
     connected,
     embedded,
+    isHotspotMode,
+    hotspotSupported,
+    hotspotInfo,
+    hotspotGames,
+    hotspotScanning,
+    initialRoomCode,
     accessCode,
     accessRequired,
     accessError,
@@ -32,6 +34,10 @@ export default function App() {
     joinRoom,
     leaveRoom,
     emitAck,
+    discoverHotspotGames,
+    scanHotspotQr,
+    hostHotspotGame,
+    joinHotspotGame,
   } = useSocket();
 
   const isMobileClient = (() => {
@@ -54,7 +60,6 @@ export default function App() {
     }
   });
   const [muted, setMuted] = useState(() => isSoundMuted());
-  const [musicOn, setMusicOn] = useState(() => isMusicEnabled());
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -82,7 +87,6 @@ export default function App() {
 
   useEffect(() => {
     initAudioUnlock();
-    return () => stopBackgroundMusic();
   }, []);
 
   useEffect(() => {
@@ -118,21 +122,10 @@ export default function App() {
     }
   }
 
-  function toggleMusic() {
-    const next = !musicOn;
-    setMusicOn(next);
-    if (next && muted) {
-      setMuted(false);
-      setSoundMuted(false);
-    }
-    setMusicEnabled(next);
-  }
-
   useEffect(() => {
     document.body.classList.remove('theme-night', 'theme-day');
     if (phaseTheme === 'night') document.body.classList.add('theme-night');
     if (phaseTheme === 'day') document.body.classList.add('theme-day');
-    setMusicMood(phaseTheme);
   }, [phaseTheme]);
 
   useEffect(() => {
@@ -186,15 +179,6 @@ export default function App() {
           </button>
           <button
             type="button"
-            className={`btn btn-sm topbar-icon-btn ${musicOn && !muted ? 'btn-secondary' : 'btn-ghost'}`}
-            onClick={toggleMusic}
-            aria-label={musicOn && !muted ? 'Turn background music off' : 'Turn background music on'}
-            title={musicOn && !muted ? 'Music On' : 'Music Off'}
-          >
-            <Music size={15} />
-          </button>
-          <button
-            type="button"
             className="btn btn-ghost btn-sm topbar-icon-btn"
             onClick={toggleSound}
             aria-label={muted ? 'Unmute game sounds' : 'Mute game sounds'}
@@ -218,6 +202,8 @@ export default function App() {
           emitAck={emitAck}
           onLeave={handleGoHome}
           onPhaseTheme={setPhaseTheme}
+          hotspotInfo={hotspotInfo}
+          isHotspotMode={isHotspotMode}
         />
       ) : mode === 'local' ? (
         <PassAndPlayGame
@@ -236,6 +222,16 @@ export default function App() {
           connectionError={connectionError}
           onUpdateAccessCode={updateAccessCode}
           onRetryConnection={retryConnection}
+          isHotspotMode={isHotspotMode}
+          hotspotSupported={hotspotSupported}
+          hotspotInfo={hotspotInfo}
+          hotspotGames={hotspotGames}
+          hotspotScanning={hotspotScanning}
+          initialRoomCode={initialRoomCode}
+          onDiscoverHotspotGames={discoverHotspotGames}
+          onScanHotspotQr={scanHotspotQr}
+          onHostHotspot={hostHotspotGame}
+          onJoinHotspot={joinHotspotGame}
           kickedMessage={kickedMessage}
           onClearKicked={clearKickedMessage}
           onStartLocal={() => setMode('local')}

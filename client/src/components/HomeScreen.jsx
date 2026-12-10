@@ -1,5 +1,18 @@
-import React, { useState } from 'react';
-import { Users, Smartphone, Globe, Shield, Skull, ArrowRight, Lock, RefreshCw } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  Users,
+  Smartphone,
+  Globe,
+  Shield,
+  Skull,
+  ArrowRight,
+  Lock,
+  RefreshCw,
+  Wifi,
+  QrCode,
+  Search,
+  Radio,
+} from 'lucide-react';
 import { MIN_PLAYERS, MAX_PLAYERS, sanitizeText } from '@shared/gameEngine.js';
 
 export default function HomeScreen({
@@ -10,6 +23,16 @@ export default function HomeScreen({
   connectionError = '',
   onUpdateAccessCode = null,
   onRetryConnection = null,
+  isHotspotMode = false,
+  hotspotSupported = false,
+  hotspotInfo = null,
+  hotspotGames = [],
+  hotspotScanning = false,
+  initialRoomCode = '',
+  onDiscoverHotspotGames = null,
+  onScanHotspotQr = null,
+  onHostHotspot = null,
+  onJoinHotspot = null,
   kickedMessage,
   onClearKicked,
   onStartLocal,
@@ -17,10 +40,89 @@ export default function HomeScreen({
   onJoinRoom,
 }) {
   const [name, setName] = useState('');
-  const [roomCode, setRoomCode] = useState('');
+  const [roomCode, setRoomCode] = useState(() => initialRoomCode || '');
+  const [hotspotTarget, setHotspotTarget] = useState('');
+  const [hotspotError, setHotspotError] = useState('');
+  const [hotspotBusy, setHotspotBusy] = useState(false);
   const [accessDraft, setAccessDraft] = useState(accessCode);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!roomCode && (initialRoomCode || hotspotInfo?.roomCode)) {
+      setRoomCode(initialRoomCode || hotspotInfo?.roomCode || '');
+    }
+  }, [initialRoomCode, hotspotInfo?.roomCode, roomCode]);
+
+  async function handleHostHotspotClick(e) {
+    e.preventDefault();
+    onClearKicked?.();
+    setHotspotError('');
+    const cleanName = sanitizeText(name, 24);
+    if (!cleanName) {
+      setHotspotError('Enter your display name first to host a hotspot game.');
+      return;
+    }
+    setHotspotBusy(true);
+    const res = await onHostHotspot?.({ name: cleanName });
+    setHotspotBusy(false);
+    if (res && !res.ok) {
+      setHotspotError(res.error || 'Could not start hotspot game.');
+    }
+  }
+
+  async function handleJoinHotspotTarget(e, gameOverride = null) {
+    e?.preventDefault?.();
+    onClearKicked?.();
+    setHotspotError('');
+    const cleanName = sanitizeText(name, 24);
+    if (!cleanName) {
+      setHotspotError('Enter your display name first to join.');
+      return;
+    }
+    setHotspotBusy(true);
+    const res = gameOverride
+      ? await onJoinHotspot?.({
+          hostIp: gameOverride.hostIp,
+          port: gameOverride.port,
+          code: gameOverride.roomCode,
+          name: cleanName,
+        })
+      : await onJoinHotspot?.({
+          target: hotspotTarget,
+          code: roomCode,
+          name: cleanName,
+        });
+    setHotspotBusy(false);
+    if (res && !res.ok) {
+      setHotspotError(res.error || 'Could not join hotspot match.');
+    }
+  }
+
+  async function handleScanQrClick() {
+    onClearKicked?.();
+    setHotspotError('');
+    const scanRes = await onScanHotspotQr?.();
+    if (!scanRes?.ok || !scanRes?.text) {
+      if (scanRes?.error) setHotspotError(scanRes.error);
+      return;
+    }
+    setHotspotTarget(scanRes.text);
+    const cleanName = sanitizeText(name, 24);
+    if (cleanName) {
+      setHotspotBusy(true);
+      const joinRes = await onJoinHotspot?.({
+        target: scanRes.text,
+        name: cleanName,
+      });
+      setHotspotBusy(false);
+      if (joinRes && !joinRes.ok) {
+        setHotspotError(joinRes.error || 'Scanned QR, but could not join host.');
+      }
+    } else {
+      setHotspotError('QR scanned! Enter your display name and tap Join Hotspot.');
+    }
+  }
 
   function handleUnlockAccess(e) {
     e.preventDefault();
@@ -99,14 +201,28 @@ export default function HomeScreen({
         <div className="card mode-card stack-md">
           <div className="row-between">
             <div className="row">
-              <Globe size={22} color="var(--mafia-text)" />
-              <h2 style={{ margin: 0, fontSize: '1.25rem' }}>Live Multiplayer</h2>
+              {isHotspotMode ? (
+                <Wifi size={22} color="var(--green)" />
+              ) : (
+                <Globe size={22} color="var(--mafia-text)" />
+              )}
+              <h2 style={{ margin: 0, fontSize: '1.25rem' }}>
+                {isHotspotMode ? 'Hotspot Room' : 'Live Multiplayer'}
+              </h2>
             </div>
             <div className="row" style={{ gap: 6 }}>
               <span className={`badge ${connected ? 'badge-green' : 'badge-dead'}`}>
-                {connected ? 'Server Online' : accessRequired ? 'Locked' : 'Connecting...'}
+                {isHotspotMode
+                  ? connected
+                    ? 'Hotspot Linked'
+                    : 'Connecting Host...'
+                  : connected
+                  ? 'Server Online'
+                  : accessRequired
+                  ? 'Locked'
+                  : 'Connecting...'}
               </span>
-              {!connected && !accessRequired && onRetryConnection && (
+              {!connected && !accessRequired && onRetryConnection && !isHotspotMode && (
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm"
@@ -121,8 +237,9 @@ export default function HomeScreen({
           </div>
 
           <p className="muted small" style={{ margin: 0 }}>
-            Everyone plays on their own phone or computer. Create a room and share the private
-            8-character room code, with private Mafia night chat and live town voting.
+            {isHotspotMode
+              ? 'Connected directly to a local Hotspot Host—no mobile data or internet needed. Join the room below or start one on this network.'
+              : 'Everyone plays on their own phone or computer. Create a room and share the private 8-character room code, with private Mafia night chat and live town voting.'}
           </p>
 
           {(error || accessError || (!connected && connectionError)) && (
@@ -237,6 +354,139 @@ export default function HomeScreen({
           </button>
         </div>
       </div>
+
+      {/* Offline Personal Hotspot Multi-Device Mode */}
+      {!isHotspotMode && (
+        <div className="card mode-card stack-md">
+          <div className="row-between">
+            <div className="row">
+              <Wifi size={22} color="var(--gold)" />
+              <h2 style={{ margin: 0, fontSize: '1.25rem' }}>Hotspot Offline Multiplayer</h2>
+            </div>
+            <span className="badge badge-gold">No Internet Needed</span>
+          </div>
+
+          {hotspotSupported ? (
+            <>
+              <p className="muted small" style={{ margin: 0 }}>
+                Play across multiple phones over a Personal Hotspot without mobile data or internet
+                Wi-Fi. One phone hosts and plays too; friends join via Nearby scan, QR code, or
+                Hotspot Group Code—even in a phone browser.
+              </p>
+
+              {hotspotError && <div className="alert alert-error">{hotspotError}</div>}
+
+              <div className="stack-sm">
+                <label className="label" htmlFor="hs-name">
+                  Your Display Name
+                </label>
+                <input
+                  id="hs-name"
+                  className="input"
+                  maxLength={24}
+                  placeholder="e.g. Elena"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </div>
+
+              <div className="grid-2" style={{ gap: 14 }}>
+                <div className="card-subtle stack-sm">
+                  <div className="row" style={{ gap: 8 }}>
+                    <Radio size={16} color="var(--gold)" />
+                    <strong>1. Host on This Phone</strong>
+                  </div>
+                  <p className="muted small" style={{ margin: 0 }}>
+                    Turn on your Android Personal Hotspot (mobile data can be off), then start the
+                    local game server and join as a player.
+                  </p>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-full"
+                    disabled={hotspotBusy}
+                    onClick={handleHostHotspotClick}
+                  >
+                    {hotspotBusy ? 'Starting Hotspot Server...' : 'Host Hotspot Match'}
+                    <ArrowRight size={16} />
+                  </button>
+                </div>
+
+                <div className="card-subtle stack-sm">
+                  <div className="row-between">
+                    <div className="row" style={{ gap: 8 }}>
+                      <Search size={16} color="var(--civilian-icon)" />
+                      <strong>2. Join Host&apos;s Hotspot</strong>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      disabled={hotspotScanning || hotspotBusy}
+                      onClick={() => onDiscoverHotspotGames?.()}
+                    >
+                      <RefreshCw size={13} />
+                      {hotspotScanning ? 'Scanning...' : 'Find Nearby'}
+                    </button>
+                  </div>
+
+                  {hotspotGames.length > 0 && (
+                    <div className="stack-sm">
+                      {hotspotGames.map((g) => (
+                        <button
+                          key={`${g.hostIp}:${g.port}`}
+                          type="button"
+                          className="btn btn-secondary btn-sm btn-full"
+                          disabled={hotspotBusy}
+                          onClick={() => handleJoinHotspotTarget(null, g)}
+                          style={{ justifyContent: 'space-between' }}
+                        >
+                          <span>
+                            {g.hostName}&apos;s Game ({g.playerCount}/{g.maxPlayers})
+                          </span>
+                          <span className="mono">{g.hotspotCode}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <form onSubmit={handleJoinHotspotTarget} className="stack-sm">
+                    <div className="row" style={{ gap: 8 }}>
+                      <input
+                        className="input mono"
+                        placeholder="Group Code (H...) or IP"
+                        value={hotspotTarget}
+                        onChange={(e) => setHotspotTarget(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={handleScanQrClick}
+                        disabled={hotspotBusy}
+                        title="Scan Host QR Code"
+                      >
+                        <QrCode size={16} />
+                      </button>
+                    </div>
+                    <button
+                      type="submit"
+                      className="btn btn-full"
+                      disabled={hotspotBusy || !hotspotTarget.trim()}
+                    >
+                      Join Hotspot Match
+                    </button>
+                  </form>
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className="muted small" style={{ margin: 0 }}>
+              Want everyone on their own phone with zero mobile data or internet Wi-Fi? Turn on one
+              Android phone&apos;s Personal Hotspot, open the <strong>Mafia Android app</strong> to
+              Host, and let everyone else join inside the app or scan the Host&apos;s QR code with
+              any phone camera.
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Rules Summary */}
       <div className="card-subtle">

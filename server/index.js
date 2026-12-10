@@ -1,5 +1,6 @@
 import express from 'express';
 import http from 'node:http';
+import os from 'node:os';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -253,8 +254,61 @@ app.use((req, res, next) => {
 
 app.use(express.json({ limit: '16kb' }));
 
+function isPrivateOrLoopbackHost(host) {
+  const clean = String(host || '')
+    .trim()
+    .replace(/^::ffff:/, '')
+    .toLowerCase();
+  if (!clean) return false;
+  if (clean === 'localhost' || clean === '127.0.0.1' || clean === '::1') return true;
+  if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(clean)) return true;
+  if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(clean)) return true;
+  if (/^172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}$/.test(clean)) return true;
+  return false;
+}
+
+function getPreferredLanIpv4() {
+  const interfaces = os.networkInterfaces();
+  const candidates = [];
+  for (const entries of Object.values(interfaces)) {
+    for (const info of entries || []) {
+      if (info && info.family === 'IPv4' && !info.internal && isPrivateOrLoopbackHost(info.address)) {
+        candidates.push(info.address);
+      }
+    }
+  }
+  return (
+    candidates.find((ip) => ip.startsWith('192.168.137.') || ip.startsWith('192.168.43.')) ||
+    candidates.find((ip) => ip.startsWith('192.168.')) ||
+    candidates[0] ||
+    '127.0.0.1'
+  );
+}
+
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, accessRequired: hasAccessCodeGate() });
+});
+
+app.get('/api/hotspot-info', (req, res) => {
+  const clientIp = getHttpClientIp(req);
+  const reqHost = String(req.hostname || '');
+  const isLocalRequest =
+    process.env.NODE_ENV !== 'production' &&
+    isPrivateOrLoopbackHost(clientIp) &&
+    (isPrivateOrLoopbackHost(reqHost) || reqHost.endsWith('.local'));
+
+  if (!isLocalRequest) {
+    return res.json({ ok: false, mode: 'cloud' });
+  }
+
+  const hostIp = getPreferredLanIpv4();
+  return res.json({
+    ok: true,
+    mode: 'node-lan',
+    hostIp,
+    port: PORT,
+    joinUrl: `http://${hostIp}:${PORT}`,
+  });
 });
 
 app.get('/privacy', (_req, res) => {
@@ -280,7 +334,7 @@ app.get('/privacy', (_req, res) => {
     <p>MAFIA is a social deduction party game with no ads, no third-party analytics, and no user accounts.</p>
     <ul>
       <li><strong>Multiplayer Rooms:</strong> Display names, room codes, chat messages, and game votes exist only in server memory during your active game session and are deleted automatically when the room closes or expires.</li>
-      <li><strong>Local Storage:</strong> Your device stores only audio mute/music toggles, optional reconnect tokens for your current room, and an access code if configured.</li>
+      <li><strong>Local Storage:</strong> Your device stores only your audio mute setting, optional reconnect tokens for your current room, and an access code if configured.</li>
       <li><strong>Local Pass &amp; Play:</strong> Runs completely offline on your device without sending player data to a server.</li>
     </ul>
     <p><a href="/">Back to MAFIA</a></p>

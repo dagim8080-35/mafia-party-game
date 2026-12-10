@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import QRCode from 'qrcode';
 import {
   Copy,
   Check,
@@ -16,6 +17,7 @@ import {
   UserX,
   Skull,
   Shield,
+  Wifi,
 } from 'lucide-react';
 import {
   ROLES,
@@ -38,8 +40,17 @@ function formatRemaining(phaseEndsAt, now) {
   return { sec, label: `${m}:${String(s).padStart(2, '0')}` };
 }
 
-export default function MultiplayerGame({ room, emitAck, onLeave, onPhaseTheme }) {
+export default function MultiplayerGame({
+  room,
+  emitAck,
+  onLeave,
+  onPhaseTheme,
+  hotspotInfo = null,
+  isHotspotMode = false,
+}) {
   const [copied, setCopied] = useState(false);
+  const [hotspotCopied, setHotspotCopied] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState('');
   const [error, setError] = useState('');
   const [now, setNow] = useState(Date.now());
   const [roleRevealed, setRoleRevealed] = useState(false);
@@ -48,6 +59,40 @@ export default function MultiplayerGame({ room, emitAck, onLeave, onPhaseTheme }
   const [chatInput, setChatInput] = useState('');
 
   const chatBottomRef = useRef(null);
+
+  const hotspotInviteUrl = useMemo(() => {
+    const base = hotspotInfo?.joinUrl;
+    if (!base) return '';
+    try {
+      const parsed = new URL(base);
+      if (room?.code) parsed.searchParams.set('room', room.code);
+      return parsed.toString();
+    } catch {
+      return base;
+    }
+  }, [hotspotInfo?.joinUrl, room?.code]);
+
+  useEffect(() => {
+    let active = true;
+    if (!hotspotInviteUrl || room.phase !== PHASES.LOBBY) {
+      setQrDataUrl('');
+      return undefined;
+    }
+    QRCode.toDataURL(hotspotInviteUrl, {
+      width: 176,
+      margin: 1,
+      errorCorrectionLevel: 'M',
+    })
+      .then((url) => {
+        if (active) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setQrDataUrl('');
+      });
+    return () => {
+      active = false;
+    };
+  }, [hotspotInviteUrl, room.phase]);
 
   const me = useMemo(
     () => room.players.find((p) => p.id === room.myPlayerId) || null,
@@ -157,6 +202,13 @@ export default function MultiplayerGame({ room, emitAck, onLeave, onPhaseTheme }
     setTimeout(() => setCopied(false), 1800);
   }
 
+  function copyHotspotCode() {
+    const val = hotspotInfo?.hotspotCode || hotspotInviteUrl || room.code;
+    navigator.clipboard?.writeText(val).catch(() => {});
+    setHotspotCopied(true);
+    setTimeout(() => setHotspotCopied(false), 1800);
+  }
+
   async function sendChat(e) {
     e.preventDefault();
     const text = sanitizeText(chatInput, 280);
@@ -233,8 +285,70 @@ export default function MultiplayerGame({ room, emitAck, onLeave, onPhaseTheme }
             <div className="card stack-md">
               <div className="row-between">
                 <h2 style={{ margin: 0 }}>Lobby ({room.players.length}/{MAX_PLAYERS})</h2>
-                {isHost && <span className="badge badge-gold"><Crown size={12} /> You are Host</span>}
+                <div className="row" style={{ gap: 6 }}>
+                  {isHotspotMode && (
+                    <span className="badge badge-green">
+                      <Wifi size={12} /> Offline Hotspot
+                    </span>
+                  )}
+                  {isHost && <span className="badge badge-gold"><Crown size={12} /> You are Host</span>}
+                </div>
               </div>
+
+              {(hotspotInviteUrl || hotspotInfo?.hotspotCode) && (
+                <div className="card-subtle row-wrap" style={{ gap: 16, alignItems: 'center' }}>
+                  {qrDataUrl && (
+                    <div
+                      style={{
+                        background: '#ffffff',
+                        padding: 8,
+                        borderRadius: 10,
+                        lineHeight: 0,
+                        flexShrink: 0,
+                      }}
+                    >
+                      <img
+                        src={qrDataUrl}
+                        alt="Hotspot QR Code"
+                        width={148}
+                        height={148}
+                        style={{ display: 'block' }}
+                      />
+                    </div>
+                  )}
+                  <div className="stack-sm" style={{ flex: 1, minWidth: 200 }}>
+                    <div className="row" style={{ gap: 8 }}>
+                      <Wifi size={15} color="var(--green)" />
+                      <strong>Invite Friends on Your Hotspot (Offline)</strong>
+                    </div>
+                    {hotspotInfo?.hotspotCode && (
+                      <div className="row-wrap" style={{ gap: 8, alignItems: 'center' }}>
+                        <span className="muted small">Group Code:</span>
+                        <span className="mono badge badge-gold" style={{ fontSize: '0.9rem' }}>
+                          {hotspotInfo.hotspotCode}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={copyHotspotCode}
+                        >
+                          {hotspotCopied ? <Check size={13} color="var(--green)" /> : <Copy size={13} />}
+                          {hotspotCopied ? 'Copied' : 'Copy'}
+                        </button>
+                      </div>
+                    )}
+                    {hotspotInviteUrl && (
+                      <div className="muted small mono" style={{ wordBreak: 'break-all' }}>
+                        {hotspotInviteUrl}
+                      </div>
+                    )}
+                    <p className="muted small" style={{ margin: 0 }}>
+                      Friends connected to this hotspot can open Mafia -&gt; Find Nearby / Scan QR, or
+                      scan this QR with their phone Camera to play in Safari/Chrome.
+                    </p>
+                  </div>
+                </div>
+              )}
 
               <PlayerRoster
                 players={room.players}

@@ -114,11 +114,11 @@ test('full multiplayer Mafia game flow with role privacy and win detection', asy
     assert.equal(privacyRes.status, 200);
     assert.match(await privacyRes.text(), /Privacy Policy/);
 
-    const bgmRes = await fetch(`http://127.0.0.1:${port}/audio/The-Godfather-Inspired-Mafia-Music-for-Gentlemen.m4a`, {
+    const heroRes = await fetch(`http://127.0.0.1:${port}/images/mafia-hero.jpg`, {
       headers: { Range: 'bytes=0-1023' },
     });
-    assert.equal(bgmRes.status, 206);
-    assert.ok(bgmRes.headers.get('content-range'));
+    assert.equal(heroRes.status, 206);
+    assert.ok(heroRes.headers.get('content-range'));
 
     // Cross-origin requests from untrusted origins must be rejected
     const badCorsRes = await fetch(`http://127.0.0.1:${port}/api/health`, {
