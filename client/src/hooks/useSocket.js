@@ -151,6 +151,12 @@ export function useSocket() {
   const envServerUrl = isSafeServerUrl(ENV_SERVER_URL)
     ? ENV_SERVER_URL.trim().replace(/\/+$/, '')
     : '';
+  const needsHttpProbe =
+    !embedded &&
+    !envServerUrl &&
+    typeof window !== 'undefined' &&
+    window.location?.protocol === 'http:';
+  const [browserProbeDone, setBrowserProbeDone] = useState(!needsHttpProbe);
   const [serverUrl, setServerUrlState] = useState(() => (embedded ? loadServerUrl() : envServerUrl));
   const [accessCode, setAccessCodeState] = useState(() => loadAccessCode());
   const [connectNonce, setConnectNonce] = useState(0);
@@ -240,7 +246,10 @@ export function useSocket() {
 
   // Detect browser Hotspot LAN server (Android HotspotLanServer or Node LAN server)
   useEffect(() => {
-    if (embedded || envServerUrl) return undefined;
+    if (embedded || envServerUrl) {
+      setBrowserProbeDone(true);
+      return undefined;
+    }
     let cancelled = false;
     (async () => {
       try {
@@ -251,6 +260,10 @@ export function useSocket() {
         }
       } catch {
         // Not served by hotspot HTTP server
+      } finally {
+        if (!cancelled) {
+          setBrowserProbeDone(true);
+        }
       }
       try {
         const infoRes = await fetch('/api/hotspot-info', { cache: 'no-store' });
@@ -282,6 +295,7 @@ export function useSocket() {
           clearTimeout(nativeConnectWaiterRef.current.timer);
           nativeConnectWaiterRef.current.resolve({ ok: true });
           nativeConnectWaiterRef.current = null;
+          return;
         }
         const saved = loadSavedSession(HOTSPOT_SESSION_KEY);
         const currentBridge = getHotspotBridge();
@@ -430,7 +444,7 @@ export function useSocket() {
 
   // Cloud / Node Socket.IO transport
   useEffect(() => {
-    if (transportMode !== 'socketio') return undefined;
+    if (transportMode !== 'socketio' || !browserProbeDone) return undefined;
     const target = serverUrl || undefined;
     if (embedded && !target) {
       setConnected(false);
@@ -523,7 +537,7 @@ export function useSocket() {
       socketRef.current = null;
       setConnected(false);
     };
-  }, [transportMode, embedded, serverUrl, accessCode, connectNonce]);
+  }, [transportMode, browserProbeDone, embedded, serverUrl, accessCode, connectNonce]);
 
   const emitAck = useCallback(
     (event, payload = {}) => {
@@ -725,17 +739,9 @@ export function useSocket() {
         return { ok: false, error: startInfo?.error || 'Could not start hotspot host server.' };
       }
 
-      hotspotTargetRef.current = { hostIp: '127.0.0.1', port: startInfo.port };
-      setTransportMode('native_hotspot');
-      setIsHotspotHost(true);
-      setHotspotInfo(startInfo);
-
       const connRes = await connectNativeHotspot('127.0.0.1', startInfo.port);
       if (!connRes?.ok) {
         currentBridge.stopHost();
-        setIsHotspotHost(false);
-        setHotspotInfo(null);
-        setTransportMode('socketio');
         return { ok: false, error: connRes?.error || 'Failed to attach host player to hotspot.' };
       }
 
@@ -743,18 +749,18 @@ export function useSocket() {
       if (!createRes?.ok) {
         currentBridge.disconnect();
         currentBridge.stopHost();
-        setIsHotspotHost(false);
-        setHotspotInfo(null);
-        setTransportMode('socketio');
         return createRes;
       }
 
+      hotspotTargetRef.current = { hostIp: '127.0.0.1', port: startInfo.port };
       saveSession(
         { code: createRes.code, playerId: createRes.playerId, token: createRes.token },
         HOTSPOT_SESSION_KEY
       );
       const updatedStatus = safeJsonParse(currentBridge.getHostStatus(), startInfo);
+      setIsHotspotHost(true);
       setHotspotInfo({ ...updatedStatus, roomCode: createRes.code });
+      setTransportMode('native_hotspot');
       return createRes;
     },
     [connectNativeHotspot, emitAckOverNativeRef]
@@ -770,7 +776,7 @@ export function useSocket() {
       saveSession(null, HOTSPOT_SESSION_KEY);
 
       let resolvedIp = hostIp;
-      let resolvedPort = Number(port) || 38471;
+      let resolvedPort = Number(port) || 8080;
       let resolvedRoomCode = sanitizeText(code || '', 20).toUpperCase().replace(/[^A-Z0-9]/g, '');
 
       if (!resolvedIp && target) {
@@ -782,7 +788,7 @@ export function useSocket() {
           };
         }
         resolvedIp = resolved.ip;
-        resolvedPort = Number(resolved.port) || 38471;
+        resolvedPort = Number(resolved.port) || 8080;
         if (!resolvedRoomCode && resolved.roomCode) {
           resolvedRoomCode = resolved.roomCode;
         }
@@ -792,22 +798,8 @@ export function useSocket() {
         return { ok: false, error: 'Enter a Hotspot Group Code, host IP, or pick a nearby game.' };
       }
 
-      hotspotTargetRef.current = { hostIp: resolvedIp, port: resolvedPort };
-      setTransportMode('native_hotspot');
-      setIsHotspotHost(false);
-      setHotspotInfo({
-        ok: true,
-        mode: 'hotspot',
-        hostIp: resolvedIp,
-        port: resolvedPort,
-        roomCode: resolvedRoomCode,
-        joinUrl: `http://${resolvedIp}:${resolvedPort}${resolvedRoomCode ? `/?room=${resolvedRoomCode}` : ''}`,
-      });
-
       const connRes = await connectNativeHotspot(resolvedIp, resolvedPort);
       if (!connRes?.ok) {
-        setHotspotInfo(null);
-        setTransportMode('socketio');
         return { ok: false, error: connRes?.error || 'Could not connect to hotspot host.' };
       }
 
@@ -817,16 +809,24 @@ export function useSocket() {
       });
       if (!joinRes?.ok) {
         currentBridge.disconnect();
-        setHotspotInfo(null);
-        setTransportMode('socketio');
         return joinRes;
       }
 
+      hotspotTargetRef.current = { hostIp: resolvedIp, port: resolvedPort };
       saveSession(
         { code: joinRes.code, playerId: joinRes.playerId, token: joinRes.token },
         HOTSPOT_SESSION_KEY
       );
-      setHotspotInfo((prev) => (prev ? { ...prev, roomCode: joinRes.code } : prev));
+      setIsHotspotHost(false);
+      setHotspotInfo({
+        ok: true,
+        mode: 'hotspot',
+        hostIp: resolvedIp,
+        port: resolvedPort,
+        roomCode: joinRes.code,
+        joinUrl: `http://${resolvedIp}:${resolvedPort}/?room=${joinRes.code}`,
+      });
+      setTransportMode('native_hotspot');
       return joinRes;
     },
     [connectNativeHotspot, emitAckOverNativeRef, resolveHotspotTarget]
@@ -879,6 +879,7 @@ export function useSocket() {
     cloudConnected: connected,
     embedded,
     transportMode,
+    isBrowserHotspot: !hotspotSupported && transportMode === 'browser_ws',
     isHotspotMode: transportMode !== 'socketio' || hotspotInfo?.mode === 'hotspot',
     hotspotSupported,
     isHotspotHost,

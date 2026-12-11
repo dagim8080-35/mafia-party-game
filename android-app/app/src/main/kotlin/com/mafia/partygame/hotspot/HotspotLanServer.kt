@@ -279,6 +279,18 @@ class HotspotLanServer(
           writeHttpResponse(out, 200, "OK", "text/html; charset=utf-8", PRIVACY_HTML.toByteArray(Charsets.UTF_8), headOnly = method == "HEAD")
         }
         else -> {
+          if (pathOnly.startsWith("/socket.io") || pathOnly.startsWith("/api/")) {
+            writeHttpResponse(
+              out,
+              404,
+              "Not Found",
+              "application/json; charset=utf-8",
+              """{"ok":false,"error":"Not found on hotspot server."}""".toByteArray(Charsets.UTF_8),
+              headOnly = method == "HEAD",
+            )
+            sock.close()
+            return
+          }
           val cleanPath = pathOnly.trimStart('/').replace("..", "")
           val assetPath = when {
             cleanPath.isEmpty() || cleanPath.equals("M", ignoreCase = true) || !cleanPath.contains('.') -> "web/index.html"

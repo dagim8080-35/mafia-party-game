@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Users,
   Smartphone,
@@ -23,6 +23,7 @@ export default function HomeScreen({
   connectionError = '',
   onUpdateAccessCode = null,
   onRetryConnection = null,
+  isBrowserHotspot = false,
   isHotspotMode = false,
   hotspotSupported = false,
   hotspotInfo = null,
@@ -43,10 +44,12 @@ export default function HomeScreen({
   const [roomCode, setRoomCode] = useState(() => initialRoomCode || '');
   const [hotspotTarget, setHotspotTarget] = useState('');
   const [hotspotError, setHotspotError] = useState('');
+  const [qrNotice, setQrNotice] = useState('');
   const [hotspotBusy, setHotspotBusy] = useState(false);
   const [accessDraft, setAccessDraft] = useState(accessCode);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const hsNameInputRef = useRef(null);
 
   useEffect(() => {
     if (!roomCode && (initialRoomCode || hotspotInfo?.roomCode)) {
@@ -78,8 +81,10 @@ export default function HomeScreen({
     const cleanName = sanitizeText(name, 24);
     if (!cleanName) {
       setHotspotError('Enter your display name first to join.');
+      hsNameInputRef.current?.focus();
       return;
     }
+    setQrNotice('');
     setHotspotBusy(true);
     const res = gameOverride
       ? await onJoinHotspot?.({
@@ -102,6 +107,7 @@ export default function HomeScreen({
   async function handleScanQrClick() {
     onClearKicked?.();
     setHotspotError('');
+    setQrNotice('');
     const scanRes = await onScanHotspotQr?.();
     if (!scanRes?.ok || !scanRes?.text) {
       if (scanRes?.error) setHotspotError(scanRes.error);
@@ -120,7 +126,8 @@ export default function HomeScreen({
         setHotspotError(joinRes.error || 'Scanned QR, but could not join host.');
       }
     } else {
-      setHotspotError('QR scanned! Enter your display name and tap Join Hotspot.');
+      setQrNotice('QR scanned! Type your Display Name below and tap Join Hotspot Match.');
+      setTimeout(() => hsNameInputRef.current?.focus(), 60);
     }
   }
 
@@ -197,22 +204,22 @@ export default function HomeScreen({
       )}
 
       <div className="grid-2">
-        {/* Live Multiplayer Mode */}
+        {/* Live Multiplayer Mode (or Hotspot Room when loaded directly in an external browser) */}
         <div className="card mode-card stack-md">
           <div className="row-between">
             <div className="row">
-              {isHotspotMode ? (
+              {isBrowserHotspot ? (
                 <Wifi size={22} color="var(--green)" />
               ) : (
                 <Globe size={22} color="var(--mafia-text)" />
               )}
               <h2 style={{ margin: 0, fontSize: '1.25rem' }}>
-                {isHotspotMode ? 'Hotspot Room' : 'Live Multiplayer'}
+                {isBrowserHotspot ? 'Hotspot Room' : 'Live Multiplayer'}
               </h2>
             </div>
             <div className="row" style={{ gap: 6 }}>
               <span className={`badge ${connected ? 'badge-green' : 'badge-dead'}`}>
-                {isHotspotMode
+                {isBrowserHotspot
                   ? connected
                     ? 'Hotspot Linked'
                     : 'Connecting Host...'
@@ -222,7 +229,7 @@ export default function HomeScreen({
                   ? 'Locked'
                   : 'Connecting...'}
               </span>
-              {!connected && !accessRequired && onRetryConnection && !isHotspotMode && (
+              {!connected && !accessRequired && onRetryConnection && !isBrowserHotspot && (
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm"
@@ -237,8 +244,8 @@ export default function HomeScreen({
           </div>
 
           <p className="muted small" style={{ margin: 0 }}>
-            {isHotspotMode
-              ? 'Connected directly to a local Hotspot Host—no mobile data or internet needed. Join the room below or start one on this network.'
+            {isBrowserHotspot
+              ? 'Connected directly to a local Hotspot Host—no mobile data or internet needed. Enter your name below to join the room.'
               : 'Everyone plays on their own phone or computer. Create a room and share the private 8-character room code, with private Mafia night chat and live town voting.'}
           </p>
 
@@ -356,7 +363,7 @@ export default function HomeScreen({
       </div>
 
       {/* Offline Personal Hotspot Multi-Device Mode */}
-      {!isHotspotMode && (
+      {!isBrowserHotspot && (
         <div className="card mode-card stack-md">
           <div className="row-between">
             <div className="row">
@@ -375,18 +382,29 @@ export default function HomeScreen({
               </p>
 
               {hotspotError && <div className="alert alert-error">{hotspotError}</div>}
+              {qrNotice && (
+                <div className="alert" style={{ borderColor: 'var(--green)', color: 'var(--green)' }}>
+                  {qrNotice}
+                </div>
+              )}
 
               <div className="stack-sm">
                 <label className="label" htmlFor="hs-name">
                   Your Display Name
                 </label>
                 <input
+                  ref={hsNameInputRef}
                   id="hs-name"
                   className="input"
                   maxLength={24}
                   placeholder="e.g. Elena"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && hotspotTarget.trim()) {
+                      handleJoinHotspotTarget(e);
+                    }
+                  }}
                 />
               </div>
 

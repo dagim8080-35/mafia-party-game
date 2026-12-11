@@ -20,7 +20,7 @@ android {
     applicationId = "com.mafia.partygame"
     minSdk = 24
     targetSdk = 36
-    versionCode = 3
+    versionCode = 4
     versionName = "1.1"
   }
 

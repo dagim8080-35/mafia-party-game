@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
@@ -35,6 +37,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.net.Socket
 import java.util.Locale
 import java.util.concurrent.Executors
 
@@ -56,7 +59,8 @@ class MainActivity : ComponentActivity() {
     },
     onMessage = { rawJson ->
       dispatchJs("try{window.__onHotspotMessage&&window.__onHotspotMessage(${JSONObject.quote(rawJson)});}catch(e){}")
-    }
+    },
+    socketOpener = ::openHotspotSocket,
   )
 
   private val qrScanLauncher = registerForActivityResult(ScanContract()) { result ->
@@ -250,17 +254,53 @@ class MainActivity : ComponentActivity() {
     qrScanLauncher.launch(options)
   }
 
+  @Suppress("DEPRECATION")
+  private fun findWifiNetworks(): List<Network> {
+    return try {
+      val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return emptyList()
+      cm.allNetworks.filter { net ->
+        cm.getNetworkCapabilities(net)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+      }
+    } catch (_: Exception) {
+      emptyList()
+    }
+  }
+
+  private fun openHotspotSocket(targetIp: String): Socket {
+    if (targetIp == "127.0.0.1") return Socket()
+    for (net in findWifiNetworks()) {
+      try {
+        return net.socketFactory.createSocket()
+      } catch (_: Exception) {
+        // try next Wi-Fi network or plain Socket fallback
+      }
+    }
+    return Socket()
+  }
+
   private fun collectCandidateHotspotIps(): List<String> {
     val out = linkedSetOf<String>()
     try {
       val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-      val activeNet = cm?.activeNetwork
-      val props = if (activeNet != null) cm.getLinkProperties(activeNet) else null
-      props?.routes?.forEach { route ->
-        val gw = route.gateway
-        if (gw is Inet4Address) {
-          val ip = gw.hostAddress
-          if (HotspotCode.isLoopbackOrPrivateIpv4(ip)) out.add(ip!!)
+      val nets = findWifiNetworks() + listOfNotNull(cm?.activeNetwork)
+      for (net in nets.distinct()) {
+        val props = cm?.getLinkProperties(net)
+        props?.routes?.forEach { route ->
+          val gw = route.gateway
+          if (gw is Inet4Address) {
+            val ip = gw.hostAddress
+            if (HotspotCode.isLoopbackOrPrivateIpv4(ip)) out.add(ip!!)
+          }
+        }
+        props?.linkAddresses?.forEach { la ->
+          val addr = la.address
+          if (addr is Inet4Address && !addr.isLoopbackAddress) {
+            val host = addr.hostAddress ?: return@forEach
+            if (HotspotCode.isLoopbackOrPrivateIpv4(host)) {
+              val dot = host.lastIndexOf('.')
+              if (dot > 0) out.add(host.substring(0, dot) + ".1")
+            }
+          }
         }
       }
     } catch (_: Exception) {}
@@ -288,6 +328,8 @@ class MainActivity : ComponentActivity() {
       while (nifs != null && nifs.hasMoreElements()) {
         val nif = nifs.nextElement()
         if (!nif.isUp || nif.isLoopback) continue
+        val nName = nif.name.lowercase(Locale.US)
+        if (nName.contains("rmnet") || nName.contains("ccmni") || nName.contains("tun") || nName.contains("iwlan")) continue
         val addrs = nif.inetAddresses
         while (addrs.hasMoreElements()) {
           val addr = addrs.nextElement()
@@ -336,7 +378,10 @@ class MainActivity : ComponentActivity() {
     @JavascriptInterface
     fun discoverGamesAsync() {
       bgExecutor.execute {
-        val list: JSONArray = HotspotSocketClient.discoverNearbyGames(collectCandidateHotspotIps())
+        val list: JSONArray = HotspotSocketClient.discoverNearbyGames(
+          candidateIps = collectCandidateHotspotIps(),
+          socketOpener = ::openHotspotSocket,
+        )
         dispatchJs(
           "try{window.__onHotspotGames&&window.__onHotspotGames(${JSONObject.quote(list.toString())});}catch(e){}"
         )
@@ -348,17 +393,54 @@ class MainActivity : ComponentActivity() {
       bgExecutor.execute {
         val parsed = HotspotCode.parseTarget(rawInput)
         val result = if (parsed != null) {
-          val info = HotspotSocketClient.probeHotspotInfo(parsed.ip, parsed.port)
-          val effectiveRoom = parsed.roomCode ?: info?.optString("roomCode", "")?.takeIf { it.isNotEmpty() }
-          JSONObject()
-            .put("ok", true)
-            .put("ip", parsed.ip)
-            .put("port", parsed.port)
-            .put("roomCode", effectiveRoom ?: "")
+          val directInfo = HotspotSocketClient.probeHotspotInfo(
+            ip = parsed.ip,
+            port = parsed.port,
+            connectTimeoutMs = 450,
+            socketOpener = ::openHotspotSocket,
+          )
+          if (directInfo != null) {
+            val effectiveRoom = parsed.roomCode ?: directInfo.optString("roomCode", "").takeIf { it.isNotEmpty() }
+            JSONObject()
+              .put("ok", true)
+              .put("ip", parsed.ip)
+              .put("port", parsed.port)
+              .put("roomCode", effectiveRoom ?: "")
+          } else {
+            // Host QR may have listed an alternate local interface; check actual hotspot gateway IPs in parallel
+            val nearby = HotspotSocketClient.discoverNearbyGames(
+              candidateIps = collectCandidateHotspotIps(),
+              udpListenMs = 600,
+              socketOpener = ::openHotspotSocket,
+            )
+            var matched: JSONObject? = null
+            val wantedRoom = parsed.roomCode ?: ""
+            for (i in 0 until nearby.length()) {
+              val item = nearby.optJSONObject(i) ?: continue
+              val rc = item.optString("roomCode", "")
+              if (wantedRoom.isEmpty() || rc.equals(wantedRoom, ignoreCase = true)) {
+                matched = JSONObject()
+                  .put("ok", true)
+                  .put("ip", item.getString("hostIp"))
+                  .put("port", item.optInt("port", parsed.port))
+                  .put("roomCode", rc.ifEmpty { wantedRoom })
+                break
+              }
+            }
+            matched ?: JSONObject()
+              .put("ok", true)
+              .put("ip", parsed.ip)
+              .put("port", parsed.port)
+              .put("roomCode", wantedRoom)
+          }
         } else {
           // Try matching a bare room code against nearby discovered hotspot hosts
           val cleanRoom = rawInput.trim().uppercase(Locale.US).replace(Regex("[^A-Z0-9]"), "")
-          val nearby = HotspotSocketClient.discoverNearbyGames(collectCandidateHotspotIps(), udpListenMs = 1200)
+          val nearby = HotspotSocketClient.discoverNearbyGames(
+            candidateIps = collectCandidateHotspotIps(),
+            udpListenMs = 700,
+            socketOpener = ::openHotspotSocket,
+          )
           var matched: JSONObject? = null
           for (i in 0 until nearby.length()) {
             val item = nearby.optJSONObject(i) ?: continue

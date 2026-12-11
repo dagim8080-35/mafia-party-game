@@ -14,6 +14,10 @@ data class HotspotTarget(
 object HotspotCode {
   const val DEFAULT_PORT = 8080
 
+  @Volatile private var cachedHotspotIp: String? = null
+  @Volatile private var cachedHotspotIpAtMs: Long = 0L
+  private const val HOTSPOT_IP_CACHE_TTL_MS = 2000L
+
   fun isLoopbackOrPrivateIpv4(ip: String?): Boolean {
     if (ip.isNullOrBlank()) return false
     val parts = ip.trim().split('.')
@@ -132,7 +136,12 @@ object HotspotCode {
     return null
   }
 
-  fun detectHotspotIpAddress(): String? {
+  fun detectHotspotIpAddress(forceRefresh: Boolean = false): String? {
+    val now = System.currentTimeMillis()
+    val existing = cachedHotspotIp
+    if (!forceRefresh && existing != null && (now - cachedHotspotIpAtMs) < HOTSPOT_IP_CACHE_TTL_MS) {
+      return existing
+    }
     val candidates = mutableListOf<Pair<Int, String>>()
     try {
       val interfaces = NetworkInterface.getNetworkInterfaces() ?: return null
@@ -141,11 +150,18 @@ object HotspotCode {
         if (!nif.isUp || nif.isLoopback) continue
         val name = nif.name.lowercase(Locale.US)
         val priority = when {
-          name.startsWith("ap") || name.contains("softap") -> 100
-          name.startsWith("swlan") || name.startsWith("wlan") -> 80
+          name.contains("tun") ||
+            name.contains("rmnet") ||
+            name.contains("ccmni") ||
+            name.contains("epdg") ||
+            name.contains("iwlan") ||
+            name.contains("clat") ||
+            name.contains("dummy") ||
+            name.contains("pdp") -> -10
+          name.startsWith("ap") || name.contains("softap") || name.startsWith("swlan") || name.contains("tether") -> 120
+          name.startsWith("wlan") -> 70
           name.startsWith("rndis") || name.startsWith("usb") -> 60
           name.startsWith("eth") -> 50
-          name.contains("tun") || name.contains("rmnet") || name.contains("ccmni") -> -10
           else -> 20
         }
         if (priority < 0) continue
@@ -166,7 +182,12 @@ object HotspotCode {
       // ignore enumeration errors
     }
 
-    return candidates.maxByOrNull { it.first }?.second
+    val best = candidates.maxByOrNull { it.first }?.second
+    if (best != null) {
+      cachedHotspotIp = best
+      cachedHotspotIpAtMs = System.currentTimeMillis()
+    }
+    return best
   }
 
   fun listBroadcastAddresses(): List<InetAddress> {

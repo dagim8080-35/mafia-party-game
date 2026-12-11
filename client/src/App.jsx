@@ -15,6 +15,7 @@ export default function App() {
   const {
     connected,
     embedded,
+    isBrowserHotspot,
     isHotspotMode,
     hotspotSupported,
     hotspotInfo,
@@ -222,6 +223,7 @@ export default function App() {
           connectionError={connectionError}
           onUpdateAccessCode={updateAccessCode}
           onRetryConnection={retryConnection}
+          isBrowserHotspot={isBrowserHotspot}
           isHotspotMode={isHotspotMode}
           hotspotSupported={hotspotSupported}
           hotspotInfo={hotspotInfo}
