@@ -167,11 +167,11 @@ class HotspotLanServer(
       udpSocket = null
       return
     }
-    beaconTask = beaconScheduler.scheduleAtFixedRate({
-      if (!running) return@scheduleAtFixedRate
+    beaconTask = beaconScheduler.scheduleWithFixedDelay({
+      if (!running) return@scheduleWithFixedDelay
       try {
-        val summary = engine.getActiveRoomSummary() ?: return@scheduleAtFixedRate
-        val hostIp = HotspotCode.detectHotspotIpAddress() ?: return@scheduleAtFixedRate
+        val summary = engine.getActiveRoomSummary() ?: return@scheduleWithFixedDelay
+        val hostIp = HotspotCode.detectHotspotIpAddress() ?: return@scheduleWithFixedDelay
         val roomCode = summary.optString("roomCode", "")
         val payload = JSONObject()
           .put("app", "mafia-hotspot")
@@ -186,7 +186,7 @@ class HotspotLanServer(
           .toString()
           .toByteArray(Charsets.UTF_8)
 
-        val sock = udpSocket ?: return@scheduleAtFixedRate
+        val sock = udpSocket ?: return@scheduleWithFixedDelay
         for (addr: InetAddress in HotspotCode.listBroadcastAddresses()) {
           try {
             sock.send(DatagramPacket(payload, payload.size, addr, udpPort))

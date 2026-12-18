@@ -4,7 +4,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.util.Base64
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
@@ -979,7 +978,7 @@ class HotspotGameEngine(
   private fun generateToken(): String {
     val bytes = ByteArray(24)
     rng.nextBytes(bytes)
-    return "tok_" + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+    return "tok_" + WebSocketCodec.encodeBase64(bytes, urlSafe = true, padding = false)
   }
 
   companion object {

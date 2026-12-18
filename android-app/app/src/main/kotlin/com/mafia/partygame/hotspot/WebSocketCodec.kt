@@ -5,7 +5,6 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.util.Base64
 
 data class WsFrame(
   val fin: Boolean,
@@ -28,13 +27,37 @@ object WebSocketCodec {
   fun computeAcceptKey(clientKey: String): String {
     val digest = MessageDigest.getInstance("SHA-1")
     val hash = digest.digest((clientKey.trim() + WS_MAGIC).toByteArray(Charsets.US_ASCII))
-    return Base64.getEncoder().encodeToString(hash)
+    return encodeBase64(hash)
   }
 
   fun randomClientKey(): String {
     val bytes = ByteArray(16)
     rng.nextBytes(bytes)
-    return Base64.getEncoder().encodeToString(bytes)
+    return encodeBase64(bytes)
+  }
+
+  fun encodeBase64(data: ByteArray, urlSafe: Boolean = false, padding: Boolean = true): String {
+    val alphabet = if (urlSafe) {
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+    } else {
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    }
+    val out = StringBuilder(((data.size + 2) / 3) * 4)
+    var i = 0
+    while (i < data.size) {
+      val b0 = data[i].toInt() and 0xFF
+      val hasB1 = i + 1 < data.size
+      val hasB2 = i + 2 < data.size
+      val b1 = if (hasB1) data[i + 1].toInt() and 0xFF else 0
+      val b2 = if (hasB2) data[i + 2].toInt() and 0xFF else 0
+      val triple = (b0 shl 16) or (b1 shl 8) or b2
+      out.append(alphabet[(triple ushr 18) and 0x3F])
+      out.append(alphabet[(triple ushr 12) and 0x3F])
+      if (hasB1) out.append(alphabet[(triple ushr 6) and 0x3F]) else if (padding) out.append('=')
+      if (hasB2) out.append(alphabet[triple and 0x3F]) else if (padding) out.append('=')
+      i += 3
+    }
+    return out.toString()
   }
 
   fun readFrame(input: InputStream, requireMasked: Boolean): WsFrame? {
